@@ -39,7 +39,11 @@ const NaoEncontradaPage = () => {
 const CatchAllPage = () => {
   const { isAutenticado: autenticado } = useSession();
   if (!autenticado) return <Navigate to="/login" replace />;
-  return <NaoEncontradaPage />;
+  return (
+    <main className="container py-4">
+      <NaoEncontradaPage />
+    </main>
+  );
 };
 
 const AcessoRestritoPage = () => (
@@ -92,21 +96,27 @@ const SessionExpiredBridge = () => {
   return null;
 };
 
+const AppShell = () => (
+  <main className="container py-4">
+    <Outlet />
+  </main>
+);
+
 export const App = () => (
   <HashRouter>
     <SessionExpiredBridge />
     <AppNavbar />
-    <main className="container py-4">
-      <Routes>
-        <Route
-          path="/login"
-          element={
-            <PublicRoute>
-              <LoginPage />
-            </PublicRoute>
-          }
-        />
-        <Route element={<ProtectedRoute />}>
+    <Routes>
+      <Route
+        path="/login"
+        element={
+          <PublicRoute>
+            <LoginPage />
+          </PublicRoute>
+        }
+      />
+      <Route element={<ProtectedRoute />}>
+        <Route element={<AppShell />}>
           <Route path="/" element={<DashboardPage />} />
           <Route path="/colaboradores" element={<ColaboradorPage />} />
           <Route path="/colaboradores/:id" element={<ColaboradorDetalhePage />} />
@@ -124,10 +134,11 @@ export const App = () => (
               </AdminRoute>
             }
           />
+          <Route path="*" element={<CatchAllPage />} />
         </Route>
-        <Route path="*" element={<CatchAllPage />} />
-      </Routes>
-    </main>
+      </Route>
+      <Route path="*" element={<CatchAllPage />} />
+    </Routes>
     <ToastHost />
     <ModalHost />
   </HashRouter>

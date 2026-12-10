@@ -10,6 +10,18 @@ export const formatCnpj = (cnpj: string): string => {
   return digits.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
 };
 
+/** Máscara progressiva `00.000.000/0000-00` enquanto o CNPJ é digitado. */
+export const maskCnpj = (value: string): string => {
+  const digits = onlyDigits(value).slice(0, 14);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 5) return `${digits.slice(0, 2)}.${digits.slice(2)}`;
+  if (digits.length <= 8) return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5)}`;
+  if (digits.length <= 12) {
+    return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8)}`;
+  }
+  return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8, 12)}-${digits.slice(12)}`;
+};
+
 /** `2026-07-26T00:00:00.000Z` → `26/07/2026`. Datas do backend são UTC puro. */
 export const formatDate = (date: string | null | undefined): string => {
   if (!date) return '—';

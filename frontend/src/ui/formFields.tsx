@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { FocusEvent, FormEvent, HTMLAttributes, ReactNode } from 'react';
 
 interface CampoBase {
   name: string;
@@ -18,6 +18,10 @@ export interface CampoTexto extends CampoBase {
   min?: number;
   max?: number;
   step?: number;
+  inputMode?: HTMLAttributes<HTMLInputElement>['inputMode'];
+  autoComplete?: string;
+  onInput?: (event: FormEvent<HTMLInputElement>) => void;
+  onBlur?: (event: FocusEvent<HTMLInputElement>) => void;
 }
 
 export interface Opcao {
@@ -88,6 +92,10 @@ export const TextField = ({
   min,
   max,
   step,
+  inputMode,
+  autoComplete,
+  onInput,
+  onBlur,
   help,
   disabled = false,
 }: CampoTexto) => (
@@ -104,8 +112,12 @@ export const TextField = ({
       min={min}
       max={max}
       step={step}
+      inputMode={inputMode}
+      autoComplete={autoComplete}
       required={required}
       disabled={disabled}
+      onInput={onInput}
+      onBlur={onBlur}
       aria-describedby={help ? `${name}-help` : undefined}
     />
     <HelpText name={name} help={help} />

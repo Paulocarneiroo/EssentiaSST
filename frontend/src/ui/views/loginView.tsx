@@ -1,6 +1,9 @@
+import { useState, type FocusEvent, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { DEFAULT_API_BASE_URL, getApiBaseUrl, setApiBaseUrl } from '../../api/config';
+import fotoLogin from '../../assets/login-profissional.jpg';
 import { authService } from '../../services/authService';
+import { mensagemCnpjInvalido } from '../../services/documentos';
+import { maskCnpj, onlyDigits } from '../../services/format';
 import { LABEL_GRAU_RISCO } from '../../services/labels';
 import { useDocumentTitle } from '../components';
 import { FieldsetTitle, readNumber, readString, SelectField, TextField } from '../formFields';
@@ -14,6 +17,7 @@ const OPCOES_GRAU_RISCO = [1, 2, 3, 4].map((grau) => ({
 
 const FormularioLogin = () => {
   const navigate = useNavigate();
+  const [senhaVisivel, setSenhaVisivel] = useState(false);
   const { onSubmit, busy, erro, carregando } = useFormSubmit(
     async (form) => {
       await authService.login({
@@ -37,18 +41,40 @@ const FormularioLogin = () => {
         type="email"
         col={12}
         required
-        placeholder="voce@empresa.com.br"
+        placeholder="Insira seu e-mail"
       />
-      <TextField name="senha" label="Senha" type="password" col={12} required />
+      <div className="col-12">
+        <label htmlFor="senha" className="form-label">
+          Senha <span className="required-mark">*</span>
+        </label>
+        <div className="auth-password">
+          <input
+            type={senhaVisivel ? 'text' : 'password'}
+            className="form-control"
+            id="senha"
+            name="senha"
+            required
+            autoComplete="current-password"
+          />
+          <button
+            type="button"
+            className="auth-password-toggle"
+            onClick={() => setSenhaVisivel((visivel) => !visivel)}
+            aria-label={senhaVisivel ? 'Ocultar senha' : 'Mostrar senha'}
+          >
+            {senhaVisivel ? 'Ocultar' : 'Mostrar'}
+          </button>
+        </div>
+      </div>
       <div className="col-12 d-grid">
-        <button type="submit" className="btn btn-primary" disabled={busy}>
+        <button type="submit" className="btn btn-primary auth-submit" disabled={busy}>
           {busy ? (
             <>
               <span className="spinner-border spinner-border-sm me-2" aria-hidden="true" />
               {carregando}
             </>
           ) : (
-            'Entrar'
+            'Entrar no sistema'
           )}
         </button>
       </div>
@@ -56,10 +82,52 @@ const FormularioLogin = () => {
   );
 };
 
+const posicaoAposDigitos = (valor: string, quantidade: number): number => {
+  if (quantidade <= 0) return 0;
+  let vistos = 0;
+  for (let i = 0; i < valor.length; i += 1) {
+    if (/\d/.test(valor[i] ?? '')) {
+      vistos += 1;
+      if (vistos === quantidade) return i + 1;
+    }
+  }
+  return valor.length;
+};
+
+const aplicarMascaraCnpj = (input: HTMLInputElement): void => {
+  const anterior = input.value;
+  const caret = input.selectionStart ?? anterior.length;
+  const digitosAntes = onlyDigits(anterior.slice(0, caret)).length;
+  input.value = maskCnpj(anterior);
+  const proxima = posicaoAposDigitos(input.value, digitosAntes);
+  input.setSelectionRange(proxima, proxima);
+  input.setCustomValidity(mensagemCnpjInvalido(input.value));
+};
+
+const onInputCnpj = (event: FormEvent<HTMLInputElement>): void => {
+  aplicarMascaraCnpj(event.currentTarget);
+};
+
+const onBlurCnpj = (event: FocusEvent<HTMLInputElement>): void => {
+  const input = event.currentTarget;
+  input.setCustomValidity(mensagemCnpjInvalido(input.value));
+  if (onlyDigits(input.value).length > 0) {
+    input.reportValidity();
+  }
+};
+
 const FormularioNovaConta = () => {
   const navigate = useNavigate();
   const { onSubmit, busy, erro, carregando } = useFormSubmit(
     async (form) => {
+      const campoCnpj = form.elements.namedItem('cnpj');
+      if (campoCnpj instanceof HTMLInputElement) {
+        aplicarMascaraCnpj(campoCnpj);
+        if (!campoCnpj.checkValidity()) {
+          campoCnpj.reportValidity();
+          throw new Error(campoCnpj.validationMessage);
+        }
+      }
       await authService.criarConta({
         empresa: {
           cnpj: readString(form, 'cnpj'),
@@ -97,6 +165,10 @@ const FormularioNovaConta = () => {
         required
         placeholder="00.000.000/0000-00"
         maxlength={18}
+        inputMode="numeric"
+        autoComplete="off"
+        onInput={onInputCnpj}
+        onBlur={onBlurCnpj}
       />
       <SelectField
         name="grauRisco"
@@ -120,7 +192,7 @@ const FormularioNovaConta = () => {
         help="Mínimo de 6 caracteres."
       />
       <div className="col-12 d-grid">
-        <button type="submit" className="btn btn-primary" disabled={busy}>
+        <button type="submit" className="btn btn-primary auth-submit" disabled={busy}>
           {busy ? (
             <>
               <span className="spinner-border spinner-border-sm me-2" aria-hidden="true" />
@@ -135,106 +207,69 @@ const FormularioNovaConta = () => {
   );
 };
 
-const ConfiguracaoApi = () => {
-  const { onSubmit, busy, carregando } = useFormSubmit(
-    async (form) => {
-      setApiBaseUrl(readString(form, 'apiBaseUrl'));
-      showToast('Endereço da API atualizado.');
-    },
-    { carregando: 'Salvando...' },
-  );
-
-  return (
-    <div className="api-config">
-      <button
-        className="btn btn-sm btn-link p-0"
-        type="button"
-        data-bs-toggle="collapse"
-        data-bs-target="#api-config-body"
-        aria-expanded="false"
-        aria-controls="api-config-body"
-      >
-        Endereço da API
-      </button>
-      <div className="collapse" id="api-config-body">
-        <form className="row g-2 mt-1" noValidate onSubmit={(event) => void onSubmit(event)}>
-          <div className="col-12">
-            <input
-              type="url"
-              className="form-control form-control-sm"
-              name="apiBaseUrl"
-              defaultValue={getApiBaseUrl()}
-              placeholder={DEFAULT_API_BASE_URL}
-              required
-            />
-            <div className="form-text">
-              Use o IP da máquina que roda a API quando o back-end estiver em outro computador.
-            </div>
-          </div>
-          <div className="col-12 d-grid">
-            <button type="submit" className="btn btn-sm btn-outline-secondary" disabled={busy}>
-              {busy ? carregando : 'Salvar endereço'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
-};
-
 export const LoginPage = () => {
   useDocumentTitle('Entrar');
 
   return (
     <div className="auth-shell">
-      <div className="auth-card">
-        <div className="auth-brand">
-          <h1>
-            Essentia<span className="brand-accent">SST</span>
-          </h1>
-          <p>Gestão de Segurança e Saúde no Trabalho integrada ao eSocial.</p>
+      <aside className="auth-visual">
+        <img
+          src={fotoLogin}
+          alt="Profissional de segurança do trabalho em um canteiro de obras"
+        />
+        <div className="auth-visual-copy">
+          <h2>
+            Segurança e saúde
+            <br />
+            no trabalho, em um só lugar.
+          </h2>
         </div>
+      </aside>
 
-        <ul className="nav nav-pills nav-fill mb-4" role="tablist">
-          <li className="nav-item" role="presentation">
-            <button
-              className="nav-link active"
-              data-bs-toggle="pill"
-              data-bs-target="#painel-login"
-              type="button"
-              role="tab"
-            >
-              Entrar
-            </button>
-          </li>
-          <li className="nav-item" role="presentation">
-            <button
-              className="nav-link"
-              data-bs-toggle="pill"
-              data-bs-target="#painel-conta"
-              type="button"
-              role="tab"
-            >
-              Primeiro acesso
-            </button>
-          </li>
-        </ul>
-
-        <div className="tab-content">
-          <div className="tab-pane fade show active" id="painel-login" role="tabpanel">
-            <FormularioLogin />
+      <section className="auth-panel">
+        <div className="auth-card">
+          <div className="auth-brand">
+            <h1>
+              Essentia<span className="brand-accent">SST</span>
+            </h1>
+            <p>Gestão de Segurança e Saúde no Trabalho integrada ao eSocial.</p>
           </div>
-          <div className="tab-pane fade" id="painel-conta" role="tabpanel">
-            <p className="text-muted small">
-              Cadastre a empresa e o primeiro administrador. Novos usuários da equipe são registrados
-              depois, por um administrador, dentro da plataforma.
-            </p>
-            <FormularioNovaConta />
+
+          <ul className="nav nav-pills nav-fill auth-tabs mb-4" role="tablist">
+            <li className="nav-item" role="presentation">
+              <button
+                className="nav-link active"
+                data-bs-toggle="pill"
+                data-bs-target="#painel-login"
+                type="button"
+                role="tab"
+              >
+                Entrar
+              </button>
+            </li>
+            <li className="nav-item" role="presentation">
+              <button
+                className="nav-link"
+                data-bs-toggle="pill"
+                data-bs-target="#painel-conta"
+                type="button"
+                role="tab"
+              >
+                Primeiro acesso
+              </button>
+            </li>
+          </ul>
+
+          <div className="tab-content">
+            <div className="tab-pane fade show active" id="painel-login" role="tabpanel">
+              <FormularioLogin />
+            </div>
+            <div className="tab-pane fade" id="painel-conta" role="tabpanel">
+              <FormularioNovaConta />
+            </div>
           </div>
         </div>
-
-        <ConfiguracaoApi />
-      </div>
+      </section>
     </div>
   );
 };
