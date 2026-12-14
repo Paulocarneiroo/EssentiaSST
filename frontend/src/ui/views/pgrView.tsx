@@ -43,7 +43,7 @@ export const PgrPage = () => {
   }, []);
 
   if (erro) return <PageError titulo="Relatório PGR" mensagem={erro} />;
-  if (!relatorio) return <Loading />;
+  if (!relatorio) return <Loading variant="dashboard" />;
 
   const { empresa, resumo, itens } = relatorio;
   const nomeBase = `pgr-${empresa.cnpj}-${new Date().toISOString().slice(0, 10)}`;

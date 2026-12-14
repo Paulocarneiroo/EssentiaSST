@@ -9,7 +9,7 @@ import {
   PageHeader,
   useDocumentTitle,
 } from './ui/components';
-import { AppNavbar } from './ui/layout';
+import { AppSidebar, AppTopbar } from './ui/layout';
 import { ModalHost } from './ui/modal';
 import { showToast, ToastHost } from './ui/toast';
 import { AcidentePage } from './ui/views/acidenteView';
@@ -39,11 +39,7 @@ const NaoEncontradaPage = () => {
 const CatchAllPage = () => {
   const { isAutenticado: autenticado } = useSession();
   if (!autenticado) return <Navigate to="/login" replace />;
-  return (
-    <main className="container py-4">
-      <NaoEncontradaPage />
-    </main>
-  );
+  return <NaoEncontradaPage />;
 };
 
 const AcessoRestritoPage = () => (
@@ -97,15 +93,20 @@ const SessionExpiredBridge = () => {
 };
 
 const AppShell = () => (
-  <main className="container py-4">
-    <Outlet />
-  </main>
+  <div className="app-shell">
+    <AppSidebar />
+    <div className="app-shell-main">
+      <AppTopbar />
+      <main className="app-shell-content">
+        <Outlet />
+      </main>
+    </div>
+  </div>
 );
 
 export const App = () => (
   <HashRouter>
     <SessionExpiredBridge />
-    <AppNavbar />
     <Routes>
       <Route
         path="/login"

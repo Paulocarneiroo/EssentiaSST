@@ -3,11 +3,20 @@ import { env } from '../../config/env.js';
 
 /**
  * Cliente Prisma único (singleton) compartilhado por toda a aplicação.
- * Substitui o antigo pool `pg`.
+ * Em development com `tsx watch`, reutiliza a instância via globalThis para
+ * evitar múltiplos clients / prepared statements órfãos no hot-reload.
  */
-export const prisma = new PrismaClient({
-  log: env.nodeEnv === 'development' ? ['warn', 'error'] : ['error'],
-});
+const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
+
+export const prisma =
+  globalForPrisma.prisma ??
+  new PrismaClient({
+    log: env.nodeEnv === 'development' ? ['warn', 'error'] : ['error'],
+  });
+
+if (env.nodeEnv !== 'production') {
+  globalForPrisma.prisma = prisma;
+}
 
 /** Verifica a conectividade com o banco (usado no health check). */
 export const ping = async (): Promise<boolean> => {

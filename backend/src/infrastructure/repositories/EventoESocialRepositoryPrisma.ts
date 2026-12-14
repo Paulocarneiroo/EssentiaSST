@@ -77,4 +77,16 @@ export class EventoESocialRepositoryPrisma implements IEventoESocialRepository {
       throw error;
     }
   }
+
+  async delete(id: string): Promise<boolean> {
+    try {
+      await prisma.eventoESocial.delete({ where: { id } });
+      return true;
+    } catch (error) {
+      if (isRecordNotFound(error)) {
+        return false;
+      }
+      throw error;
+    }
+  }
 }

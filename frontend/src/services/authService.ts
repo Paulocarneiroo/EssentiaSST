@@ -23,28 +23,25 @@ export const authService = {
 
   /**
    * Primeiro acesso: cadastra a empresa (H1.1) e, em seguida, seu primeiro ADMIN
-   * pela rota pública de bootstrap (H2.1). A sessão já sai autenticada.
+   * pela rota pública de bootstrap (H2.1). Não inicia sessão — o usuário entra pelo login.
    */
-  async criarConta(input: NovaContaData): Promise<AuthResult> {
+  async criarConta(input: NovaContaData): Promise<void> {
     const empresa = await empresaApi.create({
       ...input.empresa,
       cnpj: onlyDigits(input.empresa.cnpj),
       razaoSocial: input.empresa.razaoSocial.trim(),
       nomeFantasia: input.empresa.nomeFantasia.trim(),
-      cnae: input.empresa.cnae.trim(),
+      cnae: onlyDigits(input.empresa.cnae),
       grauRisco: Number(input.empresa.grauRisco),
     });
 
-    const resultado = await authApi.bootstrap({
+    await authApi.bootstrap({
       empresaId: empresa.id,
       nome: input.admin.nome.trim(),
       email: input.admin.email.trim().toLowerCase(),
       senha: input.admin.senha,
       papel: 'ADMIN',
     });
-
-    setSessao(resultado);
-    return resultado;
   },
 
   /**

@@ -52,7 +52,10 @@ export const UsuarioPage = () => {
                 type="password"
                 col={6}
                 required
-                help="Mínimo de 6 caracteres. A senha é armazenada apenas como hash."
+                minLength={8}
+                pattern="(?=.*[A-Z])(?=.*[^A-Za-z0-9]).{8,}"
+                title="Mínimo 8 caracteres, 1 maiúscula e 1 caractere especial"
+                help="Mínimo 8 caracteres, 1 maiúscula e 1 caractere especial. A senha é armazenada apenas como hash."
               />
               <SelectField
                 name="papel"

@@ -32,6 +32,10 @@ export const eventoService = {
     return eventoESocialApi.reenviar(id);
   },
 
+  async remover(id: string): Promise<void> {
+    return eventoESocialApi.remover(id);
+  },
+
   /** Só o estado PENDENTE segue para transmissão (H3.3). */
   podeEnviar(evento: EventoESocial): boolean {
     return evento.status === 'PENDENTE';

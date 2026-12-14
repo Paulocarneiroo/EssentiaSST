@@ -178,4 +178,13 @@ export class EventoRepositoryFake implements IEventoESocialRepository {
     this.eventos[indice] = atualizado;
     return atualizado;
   }
+
+  async delete(id: string): Promise<boolean> {
+    const indice = this.eventos.findIndex((e) => e.id === id);
+    if (indice < 0) {
+      return false;
+    }
+    this.eventos.splice(indice, 1);
+    return true;
+  }
 }

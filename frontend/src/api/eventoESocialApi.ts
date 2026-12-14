@@ -46,4 +46,9 @@ export const eventoESocialApi = {
   reenviar(id: string): Promise<EventoESocial> {
     return apiClient.request<EventoESocial>(`/eventos-esocial/${id}/reenviar`, { method: 'POST' });
   },
+
+  /** Remove o registro local do evento (ADMIN). */
+  remover(id: string): Promise<void> {
+    return apiClient.request<void>(`/eventos-esocial/${id}`, { method: 'DELETE' });
+  },
 };

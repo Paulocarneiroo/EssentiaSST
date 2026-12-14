@@ -213,6 +213,25 @@ describe('ServicoEnvioESocial — H3.4 (reenvio após correção)', () => {
   });
 });
 
+describe('ServicoEnvioESocial — remoção', () => {
+  it('remove o evento local do tenant', async () => {
+    const { servico } = montarCenario();
+    const criado = await servico.gerarDeAso(asoA.id, TENANT_A);
+
+    await servico.remove(criado.id, TENANT_A);
+
+    await expect(servico.getById(criado.id, TENANT_A)).rejects.toThrow(/não encontrado/);
+  });
+
+  it('não remove evento de outro tenant', async () => {
+    const { servico } = montarCenario();
+    const criado = await servico.gerarDeAso(asoA.id, TENANT_A);
+
+    await expect(servico.remove(criado.id, TENANT_B)).rejects.toThrow(/não encontrado/);
+    await expect(servico.getById(criado.id, TENANT_A)).resolves.toMatchObject({ id: criado.id });
+  });
+});
+
 describe('ServicoEnvioESocial — isolamento entre empresas', () => {
   it('não lista nem devolve eventos de outro tenant', async () => {
     const { servico } = montarCenario();

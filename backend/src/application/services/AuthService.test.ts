@@ -16,7 +16,7 @@ const REGISTRO = {
   empresaId: TENANT_A,
   nome: 'Maria Silva',
   email: 'maria@exemplo.com',
-  senha: 'senha123',
+  senha: 'Senha@123',
 };
 
 const montarCenario = (hasher = new HasherFake()) => {
@@ -65,12 +65,17 @@ describe('AuthService — H2.1 (registro de usuário)', () => {
     expect(erro.status).toBe(400);
   });
 
-  it('recusa senha abaixo do tamanho mínimo', async () => {
+  it('recusa senha que não atende aos requisitos', async () => {
     const { servico } = montarCenario();
 
-    const erro = await capturar(servico.bootstrap({ ...REGISTRO, senha: '123' }));
+    const curta = await capturar(servico.bootstrap({ ...REGISTRO, senha: 'Ab@1' }));
+    const semMaiuscula = await capturar(servico.bootstrap({ ...REGISTRO, senha: 'senha@123' }));
+    const semEspecial = await capturar(servico.bootstrap({ ...REGISTRO, senha: 'Senha1234' }));
 
-    expect(erro.status).toBe(400);
+    expect(curta.status).toBe(400);
+    expect(semMaiuscula.status).toBe(400);
+    expect(semEspecial.status).toBe(400);
+    expect(curta.message).toMatch(/8 caracteres/i);
   });
 
   it('recusa e-mail já cadastrado', async () => {

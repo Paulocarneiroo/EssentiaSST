@@ -1,4 +1,11 @@
-import type { FocusEvent, FormEvent, HTMLAttributes, ReactNode } from 'react';
+import type {
+  ChangeEvent,
+  FocusEvent,
+  FormEvent,
+  HTMLAttributes,
+  InvalidEvent,
+  ReactNode,
+} from 'react';
 
 interface CampoBase {
   name: string;
@@ -8,6 +15,8 @@ interface CampoBase {
   required?: boolean;
   help?: string;
   disabled?: boolean;
+  /** Mensagem de erro exibida abaixo do campo (estilo design system). */
+  error?: string;
 }
 
 export interface CampoTexto extends CampoBase {
@@ -15,13 +24,17 @@ export interface CampoTexto extends CampoBase {
   type?: 'text' | 'email' | 'password' | 'date' | 'time' | 'number';
   placeholder?: string;
   maxlength?: number;
-  min?: number;
-  max?: number;
+  minLength?: number;
+  min?: number | string;
+  max?: number | string;
   step?: number;
+  pattern?: string;
+  title?: string;
   inputMode?: HTMLAttributes<HTMLInputElement>['inputMode'];
   autoComplete?: string;
   onInput?: (event: FormEvent<HTMLInputElement>) => void;
   onBlur?: (event: FocusEvent<HTMLInputElement>) => void;
+  onInvalid?: (event: InvalidEvent<HTMLInputElement>) => void;
 }
 
 export interface Opcao {
@@ -33,6 +46,9 @@ export interface CampoSelect extends CampoBase {
   options: Opcao[];
   value?: string | number | null;
   placeholder?: string;
+  onChange?: (event: ChangeEvent<HTMLSelectElement>) => void;
+  onBlur?: (event: FocusEvent<HTMLSelectElement>) => void;
+  onInvalid?: (event: InvalidEvent<HTMLSelectElement>) => void;
 }
 
 export interface CampoTextarea extends CampoBase {
@@ -53,6 +69,13 @@ const HelpText = ({ name, help }: { name: string; help?: string }) =>
   help ? (
     <div id={`${name}-help`} className="form-text">
       {help}
+    </div>
+  ) : null;
+
+const ErrorText = ({ name, error }: { name: string; error?: string }) =>
+  error ? (
+    <div id={`${name}-error`} className="form-error" role="alert">
+      {error}
     </div>
   ) : null;
 
@@ -89,40 +112,57 @@ export const TextField = ({
   required = false,
   placeholder,
   maxlength,
+  minLength,
   min,
   max,
   step,
+  pattern,
+  title,
   inputMode,
   autoComplete,
   onInput,
   onBlur,
+  onInvalid,
   help,
+  error,
   disabled = false,
-}: CampoTexto) => (
-  <Wrapper col={col}>
-    <Rotulo name={name} label={label} required={required} />
-    <input
-      type={type}
-      className="form-control"
-      id={name}
-      name={name}
-      defaultValue={value ?? ''}
-      placeholder={placeholder}
-      maxLength={maxlength}
-      min={min}
-      max={max}
-      step={step}
-      inputMode={inputMode}
-      autoComplete={autoComplete}
-      required={required}
-      disabled={disabled}
-      onInput={onInput}
-      onBlur={onBlur}
-      aria-describedby={help ? `${name}-help` : undefined}
-    />
-    <HelpText name={name} help={help} />
-  </Wrapper>
-);
+}: CampoTexto) => {
+  const describedBy = [error ? `${name}-error` : null, help ? `${name}-help` : null]
+    .filter(Boolean)
+    .join(' ');
+
+  return (
+    <Wrapper col={col}>
+      <Rotulo name={name} label={label} required={required} />
+      <input
+        type={type}
+        className={`form-control${error ? ' is-invalid' : ''}`}
+        id={name}
+        name={name}
+        defaultValue={value ?? ''}
+        placeholder={placeholder}
+        maxLength={maxlength}
+        minLength={minLength}
+        min={min}
+        max={max}
+        step={step}
+        pattern={pattern}
+        title={title}
+        inputMode={inputMode}
+        autoComplete={autoComplete}
+        required={required}
+        disabled={disabled}
+        onInput={onInput}
+        onBlur={onBlur}
+        onInvalid={onInvalid}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy || undefined}
+      />
+      <ErrorText name={name} error={error} />
+      {!error ? <HelpText name={name} help={help} /> : null}
+    </Wrapper>
+  );
+};
 
 export const SelectField = ({
   name,
@@ -133,29 +173,44 @@ export const SelectField = ({
   required = false,
   placeholder = 'Selecione',
   help,
+  error,
   disabled = false,
-}: CampoSelect) => (
-  <Wrapper col={col}>
-    <Rotulo name={name} label={label} required={required} />
-    <select
-      className="form-select"
-      id={name}
-      name={name}
-      defaultValue={value === null || value === undefined ? '' : String(value)}
-      required={required}
-      disabled={disabled}
-      aria-describedby={help ? `${name}-help` : undefined}
-    >
-      <option value="">{placeholder}</option>
-      {options.map((opcao) => (
-        <option key={String(opcao.value)} value={String(opcao.value)}>
-          {opcao.label}
-        </option>
-      ))}
-    </select>
-    <HelpText name={name} help={help} />
-  </Wrapper>
-);
+  onChange,
+  onBlur,
+  onInvalid,
+}: CampoSelect) => {
+  const describedBy = [error ? `${name}-error` : null, help ? `${name}-help` : null]
+    .filter(Boolean)
+    .join(' ');
+
+  return (
+    <Wrapper col={col}>
+      <Rotulo name={name} label={label} required={required} />
+      <select
+        className={`form-select${error ? ' is-invalid' : ''}`}
+        id={name}
+        name={name}
+        defaultValue={value === null || value === undefined ? '' : String(value)}
+        required={required}
+        disabled={disabled}
+        onChange={onChange}
+        onBlur={onBlur}
+        onInvalid={onInvalid}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy || undefined}
+      >
+        <option value="">{placeholder}</option>
+        {options.map((opcao) => (
+          <option key={String(opcao.value)} value={String(opcao.value)}>
+            {opcao.label}
+          </option>
+        ))}
+      </select>
+      <ErrorText name={name} error={error} />
+      {!error ? <HelpText name={name} help={help} /> : null}
+    </Wrapper>
+  );
+};
 
 export const TextareaField = ({
   name,

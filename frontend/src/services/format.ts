@@ -5,6 +5,17 @@ export const formatCpf = (cpf: string): string => {
   return digits.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
 };
 
+/** Máscara progressiva `000.000.000-00` enquanto o CPF é digitado. */
+export const maskCpf = (value: string): string => {
+  const digits = onlyDigits(value).slice(0, 11);
+  if (digits.length <= 3) return digits;
+  if (digits.length <= 6) return `${digits.slice(0, 3)}.${digits.slice(3)}`;
+  if (digits.length <= 9) {
+    return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`;
+  }
+  return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
+};
+
 export const formatCnpj = (cnpj: string): string => {
   const digits = onlyDigits(cnpj).padStart(14, '0').slice(0, 14);
   return digits.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
@@ -20,6 +31,49 @@ export const maskCnpj = (value: string): string => {
     return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8)}`;
   }
   return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8, 12)}-${digits.slice(12)}`;
+};
+
+/** Máscara progressiva `0000-0/00` enquanto o CNAE é digitado. */
+export const maskCnae = (value: string): string => {
+  const digits = onlyDigits(value).slice(0, 7);
+  if (digits.length <= 4) return digits;
+  if (digits.length <= 5) return `${digits.slice(0, 4)}-${digits.slice(4)}`;
+  return `${digits.slice(0, 4)}-${digits.slice(4, 5)}/${digits.slice(5)}`;
+};
+
+/**
+ * Máscara progressiva `CRM-UF 00000` (ex.: CRM-PE 12345).
+ * Aceita UF (2 letras) e até 10 dígitos do registro, em qualquer ordem.
+ */
+export const maskCrm = (value: string): string => {
+  const limpo = value
+    .toUpperCase()
+    .replace(/^CRM[-\s]*/i, '')
+    .replace(/[^A-Z0-9]/g, '');
+
+  const uf = limpo.replace(/[^A-Z]/g, '').slice(0, 2);
+  const numero = limpo.replace(/[^0-9]/g, '').slice(0, 10);
+
+  if (!uf && !numero) return '';
+  if (!uf) return numero;
+  if (uf.length < 2) return `CRM-${uf}`;
+  if (!numero) return `CRM-${uf}`;
+  return `CRM-${uf} ${numero}`;
+};
+
+/** Exibe CRM no formato `CRM-UF 00000`. */
+export const formatCrm = (crm: string | null | undefined): string => {
+  if (!crm?.trim()) return '—';
+  const mascarado = maskCrm(crm);
+  return mascarado || crm.trim();
+};
+
+/** Exibe CNAE no formato `4541-2/06`. */
+export const formatCnae = (cnae: string | null | undefined): string => {
+  if (!cnae) return '—';
+  const digits = onlyDigits(cnae).slice(0, 7);
+  if (digits.length === 0) return '—';
+  return maskCnae(digits);
 };
 
 /** `2026-07-26T00:00:00.000Z` → `26/07/2026`. Datas do backend são UTC puro. */
@@ -61,3 +115,17 @@ export const toHoraInput = (hora: string | null | undefined): string => {
 
 export const pluralizar = (quantidade: number, singular: string, plural: string): string =>
   `${quantidade} ${quantidade === 1 ? singular : plural}`;
+
+/**
+ * Exibe só o primeiro nome. Se o primeiro tiver até 4 letras e houver segundo nome,
+ * mostra os dois (ex.: "Ana Silva", "João Costa").
+ */
+export const formatNomeExibicao = (nome: string | null | undefined): string => {
+  if (!nome) return '';
+  const partes = nome.trim().split(/\s+/).filter(Boolean);
+  if (partes.length === 0) return '';
+  const primeiro = partes[0] ?? '';
+  const segundo = partes[1];
+  if (primeiro.length <= 4 && segundo) return `${primeiro} ${segundo}`;
+  return primeiro;
+};

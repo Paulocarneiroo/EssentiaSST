@@ -84,7 +84,7 @@ export const ColaboradorDetalhePage = () => {
   }, [recarregar]);
 
   if (erro) return <PageError titulo="Colaborador" mensagem={erro} />;
-  if (!dados) return <Loading />;
+  if (!dados) return <Loading variant="detalhe" />;
 
   const { colaborador, asos, acidentes, eventos, aptidao } = dados;
   const ativo = colaboradorService.ativo(colaborador);

@@ -343,7 +343,7 @@ export const AcidentePage = () => {
   }, [recarregar]);
 
   if (erro) return <PageError titulo="Acidentes" mensagem={erro} />;
-  if (carregando) return <Loading />;
+  if (carregando) return <Loading variant="lista" />;
 
   const nomePorId = (id: string): string =>
     colaboradores.find((colaborador) => colaborador.id === id)?.nome ?? 'Colaborador removido';

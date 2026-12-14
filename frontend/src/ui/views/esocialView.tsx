@@ -25,7 +25,7 @@ import {
   useDocumentTitle,
 } from '../components';
 import { baixarArquivo } from '../html';
-import { openInfoModal } from '../modal';
+import { openConfirm, openInfoModal } from '../modal';
 import { showToast, toastErro } from '../toast';
 
 const origem = (evento: EventoESocial): string => {
@@ -99,7 +99,7 @@ export const ESocialPage = () => {
   }, [recarregar]);
 
   if (erro) return <PageError titulo="eSocial" mensagem={erro} />;
-  if (carregando) return <Loading />;
+  if (carregando) return <Loading variant="lista" />;
 
   const nomePorId = (id: string | null): string => {
     if (!id) return '—';
@@ -140,6 +140,33 @@ export const ESocialPage = () => {
       await recarregar();
     } catch (error) {
       toastErro(error, 'Não foi possível reenviar o evento.');
+    } finally {
+      setOcupadoId(null);
+    }
+  };
+
+  const remover = async (evento: EventoESocial): Promise<void> => {
+    const jaTransmitido = evento.status === 'ENVIADO' || evento.status === 'ACEITO';
+    const confirmado = await openConfirm({
+      titulo: 'Remover evento',
+      subtitulo: `${SIGLA_TIPO_EVENTO[evento.tipoEvento]} · ${nomePorId(evento.colaboradorId)}`,
+      mensagem: jaTransmitido
+        ? 'Isso apaga só o registro local. Um evento já enviado ao eSocial não é cancelado nem retificado automaticamente.'
+        : 'O evento será removido da fila local. Você poderá gerá-lo de novo a partir do ASO, acidente ou risco de origem.',
+      confirmLabel: 'Remover',
+      cancelLabel: 'Cancelar',
+      variant: 'danger',
+      estilo: 'design',
+    });
+    if (!confirmado) return;
+
+    setOcupadoId(evento.id);
+    try {
+      await eventoService.remover(evento.id);
+      showToast('Evento removido.');
+      await recarregar();
+    } catch (error) {
+      toastErro(error, 'Não foi possível remover o evento.');
     } finally {
       setOcupadoId(null);
     }
@@ -189,7 +216,7 @@ export const ESocialPage = () => {
         </select>
         {isAdmin() ? null : (
           <span className="text-muted small align-self-center">
-            Transmitir e reenviar são ações restritas a administradores.
+            Transmitir, reenviar e remover são ações restritas a administradores.
           </span>
         )}
       </div>
@@ -259,6 +286,16 @@ export const ESocialPage = () => {
                     onClick={() => void reenviar(evento)}
                   >
                     Reenviar
+                  </button>
+                ) : null}
+                {isAdmin() ? (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-danger ms-2"
+                    disabled={ocupadoId === evento.id}
+                    onClick={() => void remover(evento)}
+                  >
+                    Remover
                   </button>
                 ) : null}
               </td>

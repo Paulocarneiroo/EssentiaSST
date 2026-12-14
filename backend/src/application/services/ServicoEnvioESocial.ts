@@ -53,6 +53,12 @@ export class ServicoEnvioESocial {
     return evento;
   }
 
+  /** Remove o registro local do evento (não cancela envio já feito ao governo). */
+  async remove(id: string, tenantId: string): Promise<void> {
+    await this.getById(id, tenantId);
+    await this.eventoRepository.delete(id);
+  }
+
   /** H3.1 — gera o S-2220 a partir de um ASO já cadastrado. */
   async gerarDeAso(asoId: string, tenantId: string): Promise<EventoESocial> {
     const { empresa, colaborador, aso } = await this.carregarContextoAso(asoId, tenantId);

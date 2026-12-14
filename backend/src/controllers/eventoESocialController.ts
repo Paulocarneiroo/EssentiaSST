@@ -96,3 +96,12 @@ export const reenviarEvento: RequestHandler = async (req, res, next) => {
     next(error);
   }
 };
+
+export const deleteEvento: RequestHandler = async (req, res, next) => {
+  try {
+    await servicoEnvioESocial.remove(getRouteParam(req, 'id'), getTenantId(req));
+    res.status(204).send();
+  } catch (error) {
+    next(error);
+  }
+};

@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { empresaService } from '../../services/empresaService';
-import { formatCnpj, formatDate } from '../../services/format';
+import { formatCnae, formatCnpj, formatDate, maskCnae, onlyDigits } from '../../services/format';
 import { LABEL_GRAU_RISCO } from '../../services/labels';
 import { isAdmin } from '../../state/session';
 import type { Empresa } from '../../types/empresa';
@@ -23,6 +23,30 @@ const OPCOES_GRAU_RISCO = [1, 2, 3, 4].map((grau) => ({
   label: LABEL_GRAU_RISCO[grau],
 }));
 
+const onInputCnae = (event: FormEvent<HTMLInputElement>): void => {
+  const input = event.currentTarget;
+  const anterior = input.value;
+  const caret = input.selectionStart ?? anterior.length;
+  const digitosAntes = onlyDigits(anterior.slice(0, caret)).length;
+  input.value = maskCnae(anterior);
+  let vistos = 0;
+  let proxima = input.value.length;
+  if (digitosAntes > 0) {
+    for (let i = 0; i < input.value.length; i += 1) {
+      if (/\d/.test(input.value[i] ?? '')) {
+        vistos += 1;
+        if (vistos === digitosAntes) {
+          proxima = i + 1;
+          break;
+        }
+      }
+    }
+  } else {
+    proxima = 0;
+  }
+  input.setSelectionRange(proxima, proxima);
+};
+
 const CamposEmpresa = ({ empresa }: { empresa: Empresa }) => (
   <>
     <TextField
@@ -43,7 +67,18 @@ const CamposEmpresa = ({ empresa }: { empresa: Empresa }) => (
     />
     <TextField name="razaoSocial" label="Razão social" col={12} required value={empresa.razaoSocial} />
     <TextField name="nomeFantasia" label="Nome fantasia" col={6} required value={empresa.nomeFantasia} />
-    <TextField name="cnae" label="CNAE" col={6} required maxlength={10} value={empresa.cnae} />
+    <TextField
+      name="cnae"
+      label="CNAE"
+      col={6}
+      required
+      maxlength={9}
+      placeholder="4541-2/06"
+      inputMode="numeric"
+      autoComplete="off"
+      value={maskCnae(empresa.cnae)}
+      onInput={onInputCnae}
+    />
   </>
 );
 
@@ -68,7 +103,7 @@ export const EmpresaPage = () => {
   }, [recarregar]);
 
   if (erro) return <PageError titulo="Empresa" mensagem={erro} />;
-  if (!empresa) return <Loading />;
+  if (!empresa) return <Loading variant="card" />;
 
   return (
     <>
@@ -114,7 +149,7 @@ export const EmpresaPage = () => {
                 { termo: 'Razão social', valor: empresa.razaoSocial },
                 { termo: 'Nome fantasia', valor: empresa.nomeFantasia },
                 { termo: 'CNPJ', valor: formatCnpj(empresa.cnpj) },
-                { termo: 'CNAE', valor: empresa.cnae },
+                { termo: 'CNAE', valor: formatCnae(empresa.cnae) },
                 {
                   termo: 'Grau de risco (NR-04)',
                   valor: (

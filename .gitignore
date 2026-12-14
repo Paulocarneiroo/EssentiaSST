@@ -2,6 +2,11 @@
 .idea/
 .claude/
 
+# TCC local (Overleaf / compilação)
+tcc-overleaf/
+TCC-Overleaf-ABNT-2026.zip
+TCC-Overleaf*.zip
+
 # Env gerado (scripts/gen-env.mjs) — máquina-específico
 frontend/env.js
 **/.env

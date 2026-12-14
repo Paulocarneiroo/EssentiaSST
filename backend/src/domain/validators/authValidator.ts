@@ -2,10 +2,26 @@ import { ValidationError } from '../errors/AppError.js';
 import type { LoginData, Papel, RegisterData } from '../entities/Usuario.js';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const SENHA_MIN_LENGTH = 6;
+const SENHA_MIN_LENGTH = 8;
+const SENHA_MAIUSCULA_REGEX = /[A-Z]/;
+const SENHA_ESPECIAL_REGEX = /[^A-Za-z0-9]/
+const SENHA_REQUISITOS =
+  'A senha deve ter no mínimo 8 caracteres, 1 letra maiúscula e 1 caractere especial.';
 const PAPEIS: readonly Papel[] = ['ADMIN', 'OPERADOR'];
 
 const normalizeEmail = (email: string): string => email.trim().toLowerCase();
+
+export const validateSenha = (senha: string | undefined): string => {
+  if (
+    !senha ||
+    senha.length < SENHA_MIN_LENGTH ||
+    !SENHA_MAIUSCULA_REGEX.test(senha) ||
+    !SENHA_ESPECIAL_REGEX.test(senha)
+  ) {
+    throw new ValidationError(SENHA_REQUISITOS);
+  }
+  return senha;
+};
 
 export const validateRegister = (data: RegisterData): Required<Omit<RegisterData, 'papel'>> & {
   papel: Papel;
@@ -19,9 +35,7 @@ export const validateRegister = (data: RegisterData): Required<Omit<RegisterData
   if (!data.email?.trim() || !EMAIL_REGEX.test(data.email.trim())) {
     throw new ValidationError('E-mail inválido.');
   }
-  if (!data.senha || data.senha.length < SENHA_MIN_LENGTH) {
-    throw new ValidationError(`A senha deve ter ao menos ${SENHA_MIN_LENGTH} caracteres.`);
-  }
+  const senha = validateSenha(data.senha);
   if (data.papel !== undefined && !PAPEIS.includes(data.papel)) {
     throw new ValidationError(`Papel inválido. Use um de: ${PAPEIS.join(', ')}.`);
   }
@@ -30,7 +44,7 @@ export const validateRegister = (data: RegisterData): Required<Omit<RegisterData
     empresaId: data.empresaId.trim(),
     nome: data.nome.trim(),
     email: normalizeEmail(data.email),
-    senha: data.senha,
+    senha,
     papel: data.papel ?? 'OPERADOR',
   };
 };

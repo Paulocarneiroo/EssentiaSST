@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  deleteEvento,
   enviarEvento,
   gerarDeAcidente,
   gerarDeAso,
@@ -28,5 +29,8 @@ router.post('/acidente', gerarDeAcidente);
 // Transmitir ao eSocial cria obrigação legal — restrita a ADMIN.
 router.post('/:id/enviar', authorize('ADMIN'), enviarEvento);
 router.post('/:id/reenviar', authorize('ADMIN'), reenviarEvento);
+
+// Exclusão remove só o registro local — restrita a ADMIN.
+router.delete('/:id', authorize('ADMIN'), deleteEvento);
 
 export default router;

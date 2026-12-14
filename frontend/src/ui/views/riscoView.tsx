@@ -166,7 +166,7 @@ export const RiscoPage = () => {
   }, [recarregar]);
 
   if (erro) return <PageError titulo="Riscos" mensagem={erro} />;
-  if (carregando) return <Loading />;
+  if (carregando) return <Loading variant="lista" />;
 
   const eventosDoRisco = (riscoId: string): EventoESocial[] =>
     eventos.filter((evento) => evento.riscoId === riscoId);

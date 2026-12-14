@@ -23,7 +23,7 @@ export const empresaService = {
       cnpj: input.cnpj !== undefined ? onlyDigits(input.cnpj) : undefined,
       razaoSocial: input.razaoSocial?.trim(),
       nomeFantasia: input.nomeFantasia?.trim(),
-      cnae: input.cnae?.trim(),
+      cnae: input.cnae !== undefined ? onlyDigits(input.cnae) : undefined,
       grauRisco: input.grauRisco !== undefined ? Number(input.grauRisco) : undefined,
     };
     return empresaApi.update(empresaIdDaSessao(), payload);

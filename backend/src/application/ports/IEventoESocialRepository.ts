@@ -9,4 +9,5 @@ export interface IEventoESocialRepository {
   findById(id: string): Promise<EventoESocial | null>;
   create(data: CreateEventoESocialData): Promise<EventoESocial>;
   update(id: string, data: UpdateEventoESocialData): Promise<EventoESocial | null>;
+  delete(id: string): Promise<boolean>;
 }

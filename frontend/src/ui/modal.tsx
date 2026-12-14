@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Modal as BsModal } from 'bootstrap';
+import iconClose from '../assets/icons/modal-close.svg';
 
 type Tamanho = 'sm' | 'md' | 'lg' | 'xl';
 
@@ -13,20 +14,27 @@ const classeTamanho = (tamanho: Tamanho): string => (tamanho === 'md' ? '' : `mo
 
 export interface FormModalOptions {
   titulo: string;
+  subtitulo?: string;
   campos: ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
   tamanho?: Tamanho;
+  /** Layout alinhado ao design system (ex.: cadastro de colaborador). */
+  estilo?: 'padrao' | 'design';
   /** Lança para manter o modal aberto exibindo a mensagem do erro. */
   onConfirm: (form: HTMLFormElement) => Promise<void>;
 }
 
 export interface ConfirmOptions {
   titulo: string;
+  /** Linha secundária no cabeçalho (ex.: nome do colaborador). */
+  subtitulo?: string;
   mensagem: string;
   confirmLabel?: string;
   cancelLabel?: string;
   variant?: 'danger' | 'primary' | 'warning';
+  /** Layout alinhado ao design system (cabeçalho, corpo e rodapé). */
+  estilo?: 'padrao' | 'design';
 }
 
 export interface InfoModalOptions {
@@ -102,17 +110,30 @@ const FormModalView = ({
   const [busy, setBusy] = useState(false);
   const {
     titulo,
+    subtitulo,
     campos,
     confirmLabel = 'Salvar',
     cancelLabel = 'Cancelar',
     tamanho = 'lg',
+    estilo = 'padrao',
     onConfirm,
   } = opcoes;
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
     const form = event.currentTarget;
-    if (!form.reportValidity()) return;
+
+    if (estilo === 'design') {
+      // checkValidity dispara `invalid` nos campos; o handler com preventDefault
+      // evita o tooltip nativo e mostra a mensagem vermelha do design system.
+      if (!form.checkValidity()) {
+        const primeiro = form.querySelector(':invalid');
+        if (primeiro instanceof HTMLElement) primeiro.focus();
+        return;
+      }
+    } else if (!form.reportValidity()) {
+      return;
+    }
 
     setErro(null);
     setBusy(true);
@@ -126,6 +147,62 @@ const FormModalView = ({
       setBusy(false);
     }
   };
+
+  if (estilo === 'design') {
+    return (
+      <div ref={ref} className="modal fade" tabIndex={-1} aria-hidden="true">
+        <div className="modal-dialog modal-dialog-centered modal-dialog-scrollable form-dialog">
+          <div className="modal-content form-dialog-content">
+            <form noValidate onSubmit={(event) => void onSubmit(event)}>
+              <div className="form-dialog-header">
+                <div className="form-dialog-header-copy">
+                  <h2 className="form-dialog-title">{titulo}</h2>
+                  {subtitulo ? <p className="form-dialog-subtitle">{subtitulo}</p> : null}
+                </div>
+                <button
+                  type="button"
+                  className="form-dialog-close"
+                  data-bs-dismiss="modal"
+                  aria-label="Fechar"
+                >
+                  <img src={iconClose} alt="" width={24} height={24} />
+                </button>
+              </div>
+              <div className="form-dialog-body">
+                <div className={`alert alert-danger${erro ? '' : ' d-none'}`} role="alert">
+                  {erro}
+                </div>
+                <div className="form-dialog-fields">{campos}</div>
+              </div>
+              <div className="form-dialog-footer">
+                <button
+                  type="button"
+                  className="form-dialog-btn form-dialog-btn-text"
+                  data-bs-dismiss="modal"
+                >
+                  {cancelLabel}
+                </button>
+                <button
+                  type="submit"
+                  className="form-dialog-btn form-dialog-btn-primary"
+                  disabled={busy}
+                >
+                  {busy ? (
+                    <>
+                      <span className="spinner-border spinner-border-sm me-2" aria-hidden="true" />
+                      Salvando...
+                    </>
+                  ) : (
+                    confirmLabel
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div ref={ref} className="modal fade" tabIndex={-1} aria-hidden="true">
@@ -182,11 +259,65 @@ const ConfirmModalView = ({
   });
   const {
     titulo,
+    subtitulo,
     mensagem,
     confirmLabel = 'Confirmar',
     cancelLabel = 'Cancelar',
     variant = 'danger',
+    estilo = 'padrao',
   } = opcoes;
+
+  const confirmar = () => {
+    confirmado.current = true;
+    hide();
+  };
+
+  if (estilo === 'design') {
+    const acaoClasse =
+      variant === 'primary'
+        ? 'form-dialog-btn-primary'
+        : variant === 'warning'
+          ? 'form-dialog-btn-warning'
+          : 'form-dialog-btn-danger';
+
+    return (
+      <div ref={ref} className="modal fade" tabIndex={-1} aria-hidden="true">
+        <div className="modal-dialog modal-dialog-centered form-dialog">
+          <div className="modal-content form-dialog-content">
+            <div className="form-dialog-header">
+              <div className="form-dialog-header-copy">
+                <h2 className="form-dialog-title">{titulo}</h2>
+                {subtitulo ? <p className="form-dialog-subtitle">{subtitulo}</p> : null}
+              </div>
+              <button
+                type="button"
+                className="form-dialog-close"
+                data-bs-dismiss="modal"
+                aria-label="Fechar"
+              >
+                <img src={iconClose} alt="" width={24} height={24} />
+              </button>
+            </div>
+            <div className="form-dialog-body">
+              <p className="form-dialog-message">{mensagem}</p>
+            </div>
+            <div className="form-dialog-footer">
+              <button
+                type="button"
+                className="form-dialog-btn form-dialog-btn-text"
+                data-bs-dismiss="modal"
+              >
+                {cancelLabel}
+              </button>
+              <button type="button" className={`form-dialog-btn ${acaoClasse}`} onClick={confirmar}>
+                {confirmLabel}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div ref={ref} className="modal fade" tabIndex={-1} aria-hidden="true">
@@ -203,14 +334,7 @@ const ConfirmModalView = ({
             <button type="button" className="btn btn-outline-secondary" data-bs-dismiss="modal">
               {cancelLabel}
             </button>
-            <button
-              type="button"
-              className={`btn btn-${variant}`}
-              onClick={() => {
-                confirmado.current = true;
-                hide();
-              }}
-            >
+            <button type="button" className={`btn btn-${variant}`} onClick={confirmar}>
               {confirmLabel}
             </button>
           </div>

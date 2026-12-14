@@ -5,7 +5,7 @@ import { asoService } from '../../services/asoService';
 import { colaboradorService } from '../../services/colaboradorService';
 import { empresaService } from '../../services/empresaService';
 import { eventoService } from '../../services/eventoService';
-import { formatCnpj, formatDate, pluralizar } from '../../services/format';
+import { formatCnpj, formatDate, formatNomeExibicao, pluralizar } from '../../services/format';
 import {
   LABEL_AMBIENTE,
   LABEL_SITUACAO_APTIDAO,
@@ -45,7 +45,7 @@ interface DashboardDados {
 }
 
 export const DashboardPage = () => {
-  useDocumentTitle('Painel');
+  useDocumentTitle('Início');
   const [dados, setDados] = useState<DashboardDados | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -75,8 +75,8 @@ export const DashboardPage = () => {
     };
   }, []);
 
-  if (erro) return <PageError titulo="Painel" mensagem={erro} />;
-  if (!dados) return <Loading />;
+  if (erro) return <PageError titulo="Início" mensagem={erro} />;
+  if (!dados) return <Loading variant="dashboard" />;
 
   const { empresa, colaboradores, riscos, eventos, acidentes, asos, aptidoes } = dados;
   const ativos = colaboradores.filter(colaboradorService.ativo);
@@ -102,7 +102,7 @@ export const DashboardPage = () => {
   const asosSemEvento = asos.filter((aso) => !asosComEvento.has(aso.id));
 
   const ambiente = eventos[0]?.ambiente;
-  const nomeUsuario = getUsuario()?.nome.split(' ')[0] ?? '';
+  const nomeUsuario = formatNomeExibicao(getUsuario()?.nome);
 
   return (
     <>
@@ -157,28 +157,40 @@ export const DashboardPage = () => {
           <CardTabela
             titulo="Pendências de aptidão (NR-07)"
             acoes={
-              <Link className="btn btn-sm btn-outline-primary" to="/colaboradores">
+              <Link
+                className="form-dialog-btn form-dialog-btn-primary form-dialog-btn-sm"
+                to="/colaboradores"
+              >
                 Ver todos
               </Link>
             }
           >
             <Table
+              estilo="design"
               colunas={['Colaborador', 'Situação', 'Motivo']}
               linhas={pendencias.map(({ colaborador, avaliacao }) => (
                 <tr key={colaborador.id}>
                   <td>
-                    <Link to={`/colaboradores/${colaborador.id}`} className="fw-semibold">
-                      {colaborador.nome}
-                    </Link>
-                    <div className="text-muted small">{colaborador.cargo}</div>
+                    <div className="lista-tabela-principal">
+                      <Link
+                        className="lista-tabela-titulo"
+                        to={`/colaboradores/${colaborador.id}`}
+                      >
+                        {colaborador.nome}
+                      </Link>
+                      <span className="lista-tabela-subtitulo">{colaborador.cargo}</span>
+                    </div>
                   </td>
                   <td>
                     <Badge
+                      estilo="design"
                       label={LABEL_SITUACAO_APTIDAO[avaliacao.situacao]}
                       variant={VARIANT_SITUACAO_APTIDAO[avaliacao.situacao]}
                     />
                   </td>
-                  <td className="text-muted small">{avaliacao.motivo}</td>
+                  <td>
+                    <span className="lista-tabela-subtitulo">{avaliacao.motivo}</span>
+                  </td>
                 </tr>
               ))}
               vazio="Nenhuma pendência de aptidão entre os colaboradores ativos."
@@ -190,7 +202,7 @@ export const DashboardPage = () => {
           <CardTabela
             titulo="Últimos eventos eSocial"
             acoes={
-              <Link className="btn btn-sm btn-outline-primary" to="/esocial">
+              <Link className="form-dialog-btn form-dialog-btn-primary form-dialog-btn-sm" to="/esocial">
                 Acompanhar
               </Link>
             }
@@ -225,7 +237,7 @@ export const DashboardPage = () => {
           <CardTabela
             titulo="CATs a comunicar"
             acoes={
-              <Link className="btn btn-sm btn-outline-primary" to="/acidentes">
+              <Link className="form-dialog-btn form-dialog-btn-primary form-dialog-btn-sm" to="/acidentes">
                 Registrar CAT
               </Link>
             }
@@ -260,7 +272,7 @@ export const DashboardPage = () => {
           <CardTabela
             titulo="ASOs sem evento S-2220"
             acoes={
-              <Link className="btn btn-sm btn-outline-primary" to="/asos">
+              <Link className="form-dialog-btn form-dialog-btn-primary form-dialog-btn-sm" to="/asos">
                 Ver ASOs
               </Link>
             }

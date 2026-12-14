@@ -444,7 +444,13 @@ const registerSchema: OpenAPIV3.SchemaObject = {
   properties: {
     nome: { type: 'string', example: 'Paulo Carneiro' },
     email: { type: 'string', format: 'email', example: 'operador@exemplo.com' },
-    senha: { type: 'string', format: 'password', minLength: 6, example: 'senha123' },
+    senha: {
+      type: 'string',
+      format: 'password',
+      minLength: 8,
+      example: 'Senha@123',
+      description: 'Mínimo 8 caracteres, 1 maiúscula e 1 caractere especial.',
+    },
     papel: { type: 'string', enum: ['ADMIN', 'OPERADOR'], example: 'OPERADOR' },
   },
   required: ['nome', 'email', 'senha'],
@@ -458,7 +464,13 @@ const bootstrapSchema: OpenAPIV3.SchemaObject = {
     empresaId: { type: 'string', format: 'uuid' },
     nome: { type: 'string', example: 'Paulo Carneiro' },
     email: { type: 'string', format: 'email', example: 'admin@exemplo.com' },
-    senha: { type: 'string', format: 'password', minLength: 6, example: 'senha123' },
+    senha: {
+      type: 'string',
+      format: 'password',
+      minLength: 8,
+      example: 'Senha@123',
+      description: 'Mínimo 8 caracteres, 1 maiúscula e 1 caractere especial.',
+    },
   },
   required: ['empresaId', 'nome', 'email', 'senha'],
   description: 'O usuário criado recebe obrigatoriamente o papel ADMIN.',
@@ -468,7 +480,7 @@ const loginSchema: OpenAPIV3.SchemaObject = {
   type: 'object',
   properties: {
     email: { type: 'string', format: 'email', example: 'admin@exemplo.com' },
-    senha: { type: 'string', format: 'password', example: 'senha123' },
+    senha: { type: 'string', format: 'password', example: 'Senha@123' },
   },
   required: ['email', 'senha'],
 };
@@ -1285,6 +1297,25 @@ export const openApiSpec: OpenAPIV3.Document = {
           '200': {
             description: 'Evento encontrado.',
             content: { 'application/json': { schema: eventoESocialSchema } },
+          },
+          '404': {
+            description: 'Evento não encontrado.',
+            content: { 'application/json': { schema: errorSchema } },
+          },
+        },
+      },
+      delete: {
+        tags: ['eSocial'],
+        summary: 'Remover evento (ADMIN)',
+        description:
+          'Apaga o registro local do evento. Não cancela nem retifica envio já feito ao eSocial.',
+        parameters: [uuidParam],
+        responses: {
+          '204': { description: 'Evento removido.' },
+          '401': unauthorizedResponse,
+          '403': {
+            description: 'Apenas administradores podem remover eventos.',
+            content: { 'application/json': { schema: errorSchema } },
           },
           '404': {
             description: 'Evento não encontrado.',
