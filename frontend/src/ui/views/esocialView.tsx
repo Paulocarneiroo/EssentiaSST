@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import iconCheck from '../../assets/icons/menu-check.svg';
+import iconSearch from '../../assets/icons/search-magnifier.svg';
+import iconTrash from '../../assets/icons/menu-trash.svg';
 import { colaboradorService } from '../../services/colaboradorService';
 import { eventoService } from '../../services/eventoService';
 import { formatDateTime } from '../../services/format';
@@ -14,19 +18,32 @@ import { isAdmin } from '../../state/session';
 import type { Colaborador } from '../../types/colaborador';
 import { STATUS_EVENTO, type EventoESocial, type StatusEventoESocial } from '../../types/evento';
 import {
-  AlertBox,
   Badge,
-  CardTabela,
+  FiltroSelect,
   Loading,
+  MenuAcoes,
+  type MenuAcaoItem,
   PageError,
   PageHeader,
-  StatCard,
+  Paginacao,
   Table,
   useDocumentTitle,
 } from '../components';
 import { baixarArquivo } from '../html';
 import { openConfirm, openInfoModal } from '../modal';
 import { showToast, toastErro } from '../toast';
+
+const ITENS_POR_PAGINA = 5;
+
+type FiltroStatus = 'todos' | StatusEventoESocial;
+
+const OPCOES_FILTRO = [
+  { valor: 'todos' as const, label: 'Todos' },
+  ...STATUS_EVENTO.map((status) => ({
+    valor: status,
+    label: LABEL_STATUS_EVENTO[status],
+  })),
+];
 
 const origem = (evento: EventoESocial): string => {
   if (evento.asoId) return 'ASO (monitoramento da saúde)';
@@ -56,7 +73,7 @@ const verXml = async (evento: EventoESocial): Promise<void> => {
     acoes: (
       <button
         type="button"
-        className="btn btn-outline-primary"
+        className="form-dialog-btn form-dialog-btn-primary"
         onClick={() => baixarArquivo(xml, arquivo, 'application/xml')}
       >
         Baixar XML
@@ -69,7 +86,9 @@ export const ESocialPage = () => {
   useDocumentTitle('eSocial');
   const [eventos, setEventos] = useState<EventoESocial[]>([]);
   const [colaboradores, setColaboradores] = useState<Colaborador[]>([]);
-  const [filtroStatus, setFiltroStatus] = useState<StatusEventoESocial | ''>('');
+  const [busca, setBusca] = useState('');
+  const [filtro, setFiltro] = useState<FiltroStatus>('todos');
+  const [pagina, setPagina] = useState(1);
   const [ocupadoId, setOcupadoId] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
@@ -107,11 +126,50 @@ export const ESocialPage = () => {
     return colaborador?.nome ?? 'Colaborador removido';
   };
 
-  const contagem = eventoService.contarPorStatus(eventos);
-  const visiveis = filtroStatus ? eventos.filter((evento) => evento.status === filtroStatus) : eventos;
   const ambienteCorrente = eventos[0]?.ambiente;
 
+  const visiveis = eventos
+    .filter((evento) => (filtro === 'todos' ? true : evento.status === filtro))
+    .filter((evento) => {
+      const termo = busca.trim().toLowerCase();
+      if (!termo) return true;
+      const trabalhador = nomePorId(evento.colaboradorId).toLowerCase();
+      const sigla = SIGLA_TIPO_EVENTO[evento.tipoEvento].toLowerCase();
+      const tipo = LABEL_TIPO_EVENTO[evento.tipoEvento].toLowerCase();
+      const origemTexto = origem(evento).toLowerCase();
+      const protocolo = (evento.protocolo ?? '').toLowerCase();
+      const status = LABEL_STATUS_EVENTO[evento.status].toLowerCase();
+      return (
+        trabalhador.includes(termo) ||
+        sigla.includes(termo) ||
+        tipo.includes(termo) ||
+        origemTexto.includes(termo) ||
+        protocolo.includes(termo) ||
+        status.includes(termo)
+      );
+    });
+
+  const totalPaginas = Math.max(1, Math.ceil(visiveis.length / ITENS_POR_PAGINA));
+  const paginaAtual = Math.min(pagina, totalPaginas);
+  const inicioIndice = (paginaAtual - 1) * ITENS_POR_PAGINA;
+  const paginaItens = visiveis.slice(inicioIndice, inicioIndice + ITENS_POR_PAGINA);
+  const inicioExibicao = visiveis.length === 0 ? 0 : inicioIndice + 1;
+  const fimExibicao = Math.min(inicioIndice + ITENS_POR_PAGINA, visiveis.length);
+
   const enviar = async (evento: EventoESocial): Promise<void> => {
+    if (ocupadoId) return;
+    const confirmado = await openConfirm({
+      titulo: 'Enviar evento',
+      subtitulo: `${SIGLA_TIPO_EVENTO[evento.tipoEvento]} · ${nomePorId(evento.colaboradorId)}`,
+      mensagem:
+        'Confirma o envio deste evento ao eSocial? O status passará a Enviado e o retorno (aceite ou rejeição) será registrado.',
+      confirmLabel: 'Enviar',
+      cancelLabel: 'Cancelar',
+      variant: 'primary',
+      estilo: 'design',
+    });
+    if (!confirmado) return;
+
     setOcupadoId(evento.id);
     try {
       const atualizado = await eventoService.enviar(evento.id);
@@ -129,6 +187,7 @@ export const ESocialPage = () => {
   };
 
   const reenviar = async (evento: EventoESocial): Promise<void> => {
+    if (ocupadoId) return;
     setOcupadoId(evento.id);
     try {
       const atualizado = await eventoService.reenviar(evento.id);
@@ -146,6 +205,7 @@ export const ESocialPage = () => {
   };
 
   const remover = async (evento: EventoESocial): Promise<void> => {
+    if (ocupadoId) return;
     const jaTransmitido = evento.status === 'ENVIADO' || evento.status === 'ACEITO';
     const confirmado = await openConfirm({
       titulo: 'Remover evento',
@@ -172,146 +232,184 @@ export const ESocialPage = () => {
     }
   };
 
+  const acoesDoEvento = (evento: EventoESocial): MenuAcaoItem[] => {
+    const itens: MenuAcaoItem[] = [
+      {
+        label: 'Ver XML',
+        icone: iconCheck,
+        onClick: () => {
+          void verXml(evento).catch((error: unknown) =>
+            toastErro(error, 'Não foi possível carregar o XML.'),
+          );
+        },
+      },
+    ];
+
+    if (isAdmin() && eventoService.podeEnviar(evento)) {
+      itens.push({
+        label: ocupadoId === evento.id ? 'Enviando…' : 'Enviar',
+        icone: iconCheck,
+        variante: 'sucesso',
+        onClick: () => void enviar(evento),
+      });
+    }
+
+    if (isAdmin() && eventoService.podeReenviar(evento)) {
+      itens.push({
+        label: ocupadoId === evento.id ? 'Reenviando…' : 'Reenviar',
+        icone: iconCheck,
+        onClick: () => void reenviar(evento),
+      });
+    }
+
+    if (isAdmin()) {
+      itens.push({
+        label: 'Remover',
+        icone: iconTrash,
+        variante: 'perigo',
+        onClick: () => void remover(evento),
+      });
+    }
+
+    return itens;
+  };
+
   return (
     <>
       <PageHeader
-        titulo="Mensageria eSocial"
-        subtitulo="Ciclo de vida dos eventos: PENDENTE → ENVIADO → ACEITO ou REJEITADO."
+        titulo="eSocial"
+        subtitulo="Fila de eventos SST (S-2210, S-2220 e S-2240) — pendente, enviado, aceito ou rejeitado."
         acoes={
           ambienteCorrente ? (
-            <span className="ambiente-tag">
-              Destino: <Badge label={LABEL_AMBIENTE[ambienteCorrente]} variant={VARIANT_AMBIENTE[ambienteCorrente]} />
-            </span>
+            <Badge
+              estilo="design"
+              label={LABEL_AMBIENTE[ambienteCorrente]}
+              variant={VARIANT_AMBIENTE[ambienteCorrente]}
+            />
           ) : null
         }
       />
 
-      <div className="stat-grid mb-4">
-        <StatCard label="Pendentes de envio" valor={contagem.PENDENTE} />
-        <StatCard label="Enviados" valor={contagem.ENVIADO} variant={contagem.ENVIADO ? 'info' : undefined} />
-        <StatCard label="Aceitos" valor={contagem.ACEITO} variant={contagem.ACEITO ? 'success' : undefined} />
-        <StatCard label="Rejeitados" valor={contagem.REJEITADO} variant={contagem.REJEITADO ? 'danger' : undefined} />
+      <div className="lista-filtros mb-3">
+        <div className="lista-filtros-busca">
+          <label className="busca-campo">
+            <span className="busca-campo-icone" aria-hidden="true">
+              <img src={iconSearch} alt="" width={24} height={24} />
+            </span>
+            <input
+              type="search"
+              className="busca-campo-input"
+              placeholder="Buscar por evento, trabalhador ou protocolo"
+              aria-label="Buscar evento eSocial"
+              value={busca}
+              onChange={(event) => {
+                setBusca(event.target.value);
+                setPagina(1);
+              }}
+            />
+          </label>
+          <button
+            type="button"
+            className="lista-filtros-limpar"
+            onClick={() => {
+              setBusca('');
+              setFiltro('todos');
+              setPagina(1);
+            }}
+          >
+            Limpar filtros
+          </button>
+        </div>
+        <div className="lista-filtros-controles">
+          <FiltroSelect
+            valor={filtro}
+            opcoes={[...OPCOES_FILTRO]}
+            onChange={(valor) => {
+              setFiltro(valor);
+              setPagina(1);
+            }}
+            ariaLabel="Filtrar por status"
+          />
+        </div>
       </div>
 
-      <div className="mb-4">
-        <AlertBox
-          mensagem="O ambiente de destino (produção ou produção restrita/homologação) é definido na configuração do servidor. A troca de ambiente altera apenas para onde o evento é transmitido — as regras de negócio, a montagem e a validação do XML permanecem as mesmas."
-          variant="info"
-        />
-      </div>
-
-      <div className="toolbar mb-3">
-        <select
-          className="form-select form-select-sm toolbar-search"
-          aria-label="Filtrar por status"
-          value={filtroStatus}
-          onChange={(event) => setFiltroStatus(event.target.value as StatusEventoESocial | '')}
-        >
-          <option value="">Todos os status</option>
-          {STATUS_EVENTO.map((status) => (
-            <option key={status} value={status}>
-              {LABEL_STATUS_EVENTO[status]}
-            </option>
-          ))}
-        </select>
-        {isAdmin() ? null : (
-          <span className="text-muted small align-self-center">
-            Transmitir, reenviar e remover são ações restritas a administradores.
-          </span>
-        )}
-      </div>
-
-      <CardTabela titulo="Eventos">
-        <Table
-          colunas={['Evento', 'Trabalhador', 'Status', 'Retorno', 'Ambiente', 'Envio', '']}
-          linhas={visiveis.map((evento) => (
-            <tr key={evento.id}>
-              <td>
-                <span className="fw-semibold mono">{SIGLA_TIPO_EVENTO[evento.tipoEvento]}</span>
-                <div className="text-muted small">{origem(evento)}</div>
-              </td>
-              <td>{nomePorId(evento.colaboradorId)}</td>
-              <td>
+      <Table
+        estilo="design"
+        colunas={['Evento', 'Trabalhador', 'Status', 'Retorno', 'Ambiente', 'Envio', 'Ações']}
+        linhas={paginaItens.map((evento) => (
+          <tr key={evento.id}>
+            <td>
+              <div className="lista-tabela-principal">
+                <span className="lista-tabela-titulo">
+                  {SIGLA_TIPO_EVENTO[evento.tipoEvento]}
+                </span>
+                <span className="lista-tabela-subtitulo">{origem(evento)}</span>
+              </div>
+            </td>
+            <td>
+              {evento.colaboradorId ? (
+                <Link className="lista-tabela-titulo" to={`/colaboradores/${evento.colaboradorId}`}>
+                  {nomePorId(evento.colaboradorId)}
+                </Link>
+              ) : (
+                <span className="lista-tabela-texto">—</span>
+              )}
+            </td>
+            <td>
+              <div className="lista-tabela-principal">
                 <Badge
+                  estilo="design"
                   label={LABEL_STATUS_EVENTO[evento.status]}
                   variant={VARIANT_STATUS_EVENTO[evento.status]}
                 />
                 {evento.tentativas > 1 ? (
-                  <div className="text-muted small">{evento.tentativas} tentativas</div>
+                  <span className="lista-tabela-subtitulo">{evento.tentativas} tentativas</span>
                 ) : null}
-              </td>
-              <td>
-                {evento.protocolo ? (
-                  <span className="mono small">{evento.protocolo}</span>
-                ) : evento.mensagemErro ? (
-                  <span className="text-danger small">{evento.mensagemErro}</span>
-                ) : (
-                  <span className="text-muted small">—</span>
-                )}
-              </td>
-              <td>
-                <Badge
-                  label={evento.ambiente === 'PRODUCAO' ? 'Produção' : 'Homologação'}
-                  variant={VARIANT_AMBIENTE[evento.ambiente]}
-                />
-              </td>
-              <td className="text-nowrap text-muted small">{formatDateTime(evento.dataEnvio)}</td>
-              <td className="text-end text-nowrap">
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline-secondary"
-                  onClick={() => {
-                    void verXml(evento).catch((error: unknown) =>
-                      toastErro(error, 'Não foi possível carregar o XML.'),
-                    );
-                  }}
-                >
-                  XML
-                </button>
-                {isAdmin() && eventoService.podeEnviar(evento) ? (
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-primary ms-2"
-                    disabled={ocupadoId === evento.id}
-                    onClick={() => void enviar(evento)}
-                  >
-                    Enviar
-                  </button>
-                ) : null}
-                {isAdmin() && eventoService.podeReenviar(evento) ? (
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-warning ms-2"
-                    disabled={ocupadoId === evento.id}
-                    onClick={() => void reenviar(evento)}
-                  >
-                    Reenviar
-                  </button>
-                ) : null}
-                {isAdmin() ? (
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-outline-danger ms-2"
-                    disabled={ocupadoId === evento.id}
-                    onClick={() => void remover(evento)}
-                  >
-                    Remover
-                  </button>
-                ) : null}
-              </td>
-            </tr>
-          ))}
-          vazio={
-            eventos.length === 0
-              ? 'Nenhum evento gerado. Gere a partir de um ASO, risco ou acidente já cadastrado.'
-              : 'Nenhum evento com o status selecionado.'
-          }
-        />
-      </CardTabela>
-
-      <p className="text-muted small mt-3 mb-0">
-        Tipos suportados: {Object.values(LABEL_TIPO_EVENTO).join(' · ')}.
-      </p>
+              </div>
+            </td>
+            <td>
+              {evento.protocolo ? (
+                <span className="lista-tabela-texto mono">{evento.protocolo}</span>
+              ) : evento.mensagemErro ? (
+                <span className="lista-tabela-texto text-danger">{evento.mensagemErro}</span>
+              ) : (
+                <span className="lista-tabela-subtitulo">—</span>
+              )}
+            </td>
+            <td>
+              <Badge
+                estilo="design"
+                label={evento.ambiente === 'PRODUCAO' ? 'Produção' : 'Homologação'}
+                variant={VARIANT_AMBIENTE[evento.ambiente]}
+              />
+            </td>
+            <td>
+              <span className="lista-tabela-texto">{formatDateTime(evento.dataEnvio)}</span>
+            </td>
+            <td>
+              <MenuAcoes
+                rotulo={`Ações do evento ${SIGLA_TIPO_EVENTO[evento.tipoEvento]}`}
+                itens={acoesDoEvento(evento)}
+              />
+            </td>
+          </tr>
+        ))}
+        vazio={
+          eventos.length === 0
+            ? 'Nenhum evento gerado. Gere a partir de um ASO, risco ou acidente já cadastrado.'
+            : 'Nenhum evento corresponde ao filtro aplicado.'
+        }
+        rodape={
+          <Paginacao
+            pagina={paginaAtual}
+            totalPaginas={totalPaginas}
+            totalItens={visiveis.length}
+            inicio={inicioExibicao}
+            fim={fimExibicao}
+            onChange={setPagina}
+          />
+        }
+      />
     </>
   );
 };

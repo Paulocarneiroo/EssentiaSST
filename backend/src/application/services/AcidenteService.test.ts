@@ -149,6 +149,20 @@ describe('AcidenteService — registro do acidente', () => {
     expect(erro.message).toContain('data do óbito');
   });
 
+  it('recusa data do óbito anterior à data do acidente', async () => {
+    const { servico } = montarCenario();
+
+    const erro = await capturar(
+      servico.create(
+        { ...NOVO, obito: true, dataObito: '2026-03-01' },
+        TENANT_A,
+      ),
+    );
+
+    expect(erro.status).toBe(400);
+    expect(erro.message).toContain('óbito não pode ser anterior');
+  });
+
   it('recusa hora fora do formato HHMM', async () => {
     const { servico } = montarCenario();
 
@@ -166,6 +180,34 @@ describe('AcidenteService — registro do acidente', () => {
     );
 
     expect(erro.status).toBe(400);
+  });
+
+  it('recusa atendimento em horário futuro', async () => {
+    const { servico } = montarCenario();
+
+    const erro = await capturar(
+      servico.create(
+        { ...NOVO, dataAtendimento: '2099-01-01', horaAtendimento: '1100' },
+        TENANT_A,
+      ),
+    );
+
+    expect(erro.status).toBe(400);
+    expect(erro.message).toBe('O atendimento não pode ser em horário futuro.');
+  });
+
+  it('recusa atendimento anterior ao acidente no mesmo dia', async () => {
+    const { servico } = montarCenario();
+
+    const erro = await capturar(
+      servico.create(
+        { ...NOVO, horaAcidente: '1500', horaAtendimento: '1400' },
+        TENANT_A,
+      ),
+    );
+
+    expect(erro.status).toBe(400);
+    expect(erro.message).toContain('atendimento não pode ser anterior');
   });
 
   it('recusa acidente anterior à admissão do colaborador', async () => {

@@ -4,7 +4,13 @@ import { acidenteService } from '../../services/acidenteService';
 import { asoService } from '../../services/asoService';
 import { colaboradorService } from '../../services/colaboradorService';
 import { eventoService } from '../../services/eventoService';
-import { formatCpf, formatDate, formatDateTime, formatHora } from '../../services/format';
+import {
+  formatCrm,
+  formatCpf,
+  formatDate,
+  formatDateTime,
+  formatHora,
+} from '../../services/format';
 import {
   LABEL_RESULTADO_ASO,
   LABEL_SITUACAO_APTIDAO,
@@ -130,7 +136,7 @@ export const ColaboradorDetalhePage = () => {
           <>
             <button
               type="button"
-              className="btn btn-outline-secondary"
+              className="form-dialog-btn form-dialog-btn-text"
               onClick={() => abrirModalColaborador(colaborador, recarregar)}
             >
               Editar
@@ -138,12 +144,18 @@ export const ColaboradorDetalhePage = () => {
             {ativo ? (
               <button
                 type="button"
-                className="btn btn-outline-warning ms-2"
+                className="form-dialog-btn form-dialog-btn-warning"
                 onClick={() => abrirModalDesligamento(colaborador, recarregar)}
               >
                 Desligar
               </button>
-            ) : null}
+            ) : (
+              <Badge
+                estilo="design"
+                label={`Desligado · ${formatDate(colaborador.dataDemissao)}`}
+                variant="secondary"
+              />
+            )}
           </>
         }
       />
@@ -151,7 +163,7 @@ export const ColaboradorDetalhePage = () => {
       <div className="row g-4 mb-4">
         <div className="col-lg-6">
           <Card>
-            <h2 className="h6 mb-3">Dados cadastrais</h2>
+            <h2 className="card-section-title mb-3">Dados cadastrais</h2>
             <DefinitionList
               itens={[
                 { termo: 'CPF', valor: formatCpf(colaborador.cpf) },
@@ -161,9 +173,13 @@ export const ColaboradorDetalhePage = () => {
                 {
                   termo: 'Vínculo',
                   valor: ativo ? (
-                    <Badge label="Ativo" variant="success" />
+                    <Badge estilo="design" label="Ativo" variant="success" />
                   ) : (
-                    <Badge label={`Desligado em ${formatDate(colaborador.dataDemissao)}`} variant="dark" />
+                    <Badge
+                      estilo="design"
+                      label={`Desligado · ${formatDate(colaborador.dataDemissao)}`}
+                      variant="secondary"
+                    />
                   ),
                 },
               ]}
@@ -172,14 +188,15 @@ export const ColaboradorDetalhePage = () => {
         </div>
         <div className="col-lg-6">
           <Card>
-            <div className="d-flex justify-content-between align-items-start mb-3">
-              <h2 className="h6 mb-0">Aptidão para a função</h2>
+            <div className="d-flex justify-content-between align-items-start gap-2 mb-3">
+              <h2 className="card-section-title mb-0">Aptidão para a função</h2>
               <Badge
+                estilo="design"
                 label={LABEL_SITUACAO_APTIDAO[aptidao.situacao]}
                 variant={VARIANT_SITUACAO_APTIDAO[aptidao.situacao]}
               />
             </div>
-            <p className="text-muted small">{aptidao.motivo}</p>
+            <p className="detalhe-motivo">{aptidao.motivo}</p>
             <DefinitionList
               itens={[
                 {
@@ -196,16 +213,17 @@ export const ColaboradorDetalhePage = () => {
                 {
                   termo: 'Dias para vencer',
                   valor:
-                    aptidao.diasParaVencimento === null
-                      ? '—'
-                      : aptidao.diasParaVencimento < 0 ? (
-                          <Badge
-                            label={`${Math.abs(aptidao.diasParaVencimento)} dias em atraso`}
-                            variant="danger"
-                          />
-                        ) : (
-                          String(aptidao.diasParaVencimento)
-                        ),
+                    aptidao.diasParaVencimento === null ? (
+                      '—'
+                    ) : aptidao.diasParaVencimento < 0 ? (
+                      <Badge
+                        estilo="design"
+                        label={`${Math.abs(aptidao.diasParaVencimento)} dias em atraso`}
+                        variant="danger"
+                      />
+                    ) : (
+                      String(aptidao.diasParaVencimento)
+                    ),
                 },
               ]}
             />
@@ -220,7 +238,7 @@ export const ColaboradorDetalhePage = () => {
             acoes={
               <button
                 type="button"
-                className="btn btn-sm btn-primary"
+                className="form-dialog-btn form-dialog-btn-primary form-dialog-btn-sm"
                 onClick={() =>
                   abrirModalAso({
                     colaboradores: [colaborador],
@@ -234,20 +252,28 @@ export const ColaboradorDetalhePage = () => {
             }
           >
             <Table
+              estilo="design"
               colunas={['Data', 'Tipo', 'Resultado', 'Médico', 'eSocial']}
               linhas={asos.map((aso) => (
                 <tr key={aso.id}>
-                  <td className="text-nowrap">{formatDate(aso.dataExame)}</td>
-                  <td>{LABEL_TIPO_EXAME[aso.tipoExame]}</td>
+                  <td>
+                    <span className="lista-tabela-texto">{formatDate(aso.dataExame)}</span>
+                  </td>
+                  <td>
+                    <span className="lista-tabela-texto">{LABEL_TIPO_EXAME[aso.tipoExame]}</span>
+                  </td>
                   <td>
                     <Badge
+                      estilo="design"
                       label={LABEL_RESULTADO_ASO[aso.resultado]}
                       variant={VARIANT_RESULTADO_ASO[aso.resultado]}
                     />
                   </td>
                   <td>
-                    {aso.medico}
-                    <div className="text-muted small">CRM {aso.crm}</div>
+                    <div className="lista-tabela-principal">
+                      <span className="lista-tabela-texto">{aso.medico}</span>
+                      <span className="lista-tabela-subtitulo">{formatCrm(aso.crm)}</span>
+                    </div>
                   </td>
                   <td>
                     <CelulaEventoDoAso
@@ -268,24 +294,40 @@ export const ColaboradorDetalhePage = () => {
           <CardTabela
             titulo="Eventos eSocial"
             acoes={
-              <Link className="btn btn-sm btn-outline-primary" to="/esocial">
+              <Link className="form-dialog-btn form-dialog-btn-text form-dialog-btn-sm" to="/esocial">
                 Acompanhar
               </Link>
             }
           >
             <Table
+              estilo="design"
               colunas={['Evento', 'Status', 'Retorno', 'Envio']}
               linhas={eventos.map((evento) => (
                 <tr key={evento.id}>
-                  <td className="mono">{SIGLA_TIPO_EVENTO[evento.tipoEvento]}</td>
+                  <td>
+                    <span className="lista-tabela-titulo">
+                      {SIGLA_TIPO_EVENTO[evento.tipoEvento]}
+                    </span>
+                  </td>
                   <td>
                     <Badge
+                      estilo="design"
                       label={LABEL_STATUS_EVENTO[evento.status]}
                       variant={VARIANT_STATUS_EVENTO[evento.status]}
                     />
                   </td>
-                  <td className="text-muted small">{evento.protocolo ?? evento.mensagemErro ?? '—'}</td>
-                  <td className="text-nowrap text-muted small">{formatDateTime(evento.dataEnvio)}</td>
+                  <td>
+                    {evento.protocolo ? (
+                      <span className="lista-tabela-texto mono">{evento.protocolo}</span>
+                    ) : evento.mensagemErro ? (
+                      <span className="lista-tabela-texto text-danger">{evento.mensagemErro}</span>
+                    ) : (
+                      <span className="lista-tabela-subtitulo">—</span>
+                    )}
+                  </td>
+                  <td>
+                    <span className="lista-tabela-texto">{formatDateTime(evento.dataEnvio)}</span>
+                  </td>
                 </tr>
               ))}
               vazio="Nenhum evento gerado para este trabalhador."
@@ -299,7 +341,7 @@ export const ColaboradorDetalhePage = () => {
             acoes={
               <button
                 type="button"
-                className="btn btn-sm btn-outline-danger"
+                className="form-dialog-btn form-dialog-btn-primary form-dialog-btn-sm"
                 onClick={() =>
                   abrirModalAcidente({
                     colaboradores: [colaborador],
@@ -313,23 +355,39 @@ export const ColaboradorDetalhePage = () => {
             }
           >
             <Table
+              estilo="design"
               colunas={['Ocorrência', 'Natureza', 'Comunicação', 'eSocial']}
               linhas={acidentes.map((acidente) => (
                 <tr key={acidente.id}>
-                  <td className="text-nowrap">
-                    {formatDate(acidente.dataAcidente)}
-                    <div className="text-muted small">{formatHora(acidente.horaAcidente)}</div>
+                  <td>
+                    <div className="lista-tabela-principal">
+                      <span className="lista-tabela-titulo">{formatDate(acidente.dataAcidente)}</span>
+                      <span className="lista-tabela-subtitulo">
+                        {formatHora(acidente.horaAcidente)}
+                      </span>
+                    </div>
                   </td>
                   <td>
-                    {LABEL_TIPO_ACIDENTE[acidente.tipoAcidente]}
-                    <div className="text-muted small">{acidente.localAcidente}</div>
+                    <div className="lista-tabela-principal">
+                      <span className="lista-tabela-texto">
+                        {LABEL_TIPO_ACIDENTE[acidente.tipoAcidente]}
+                      </span>
+                      <span className="lista-tabela-subtitulo">{acidente.localAcidente}</span>
+                    </div>
                   </td>
                   <td>
-                    {acidenteService.prazoExpirado(acidente) ? (
-                      <Badge label="Prazo expirado" variant="danger" />
-                    ) : (
-                      <Badge label="No prazo" variant="success" />
-                    )}
+                    <div className="d-flex flex-wrap gap-1">
+                      {acidente.obito ? (
+                        <Badge estilo="design" label="Óbito" variant="dark" />
+                      ) : null}
+                      <Badge
+                        estilo="design"
+                        label={
+                          acidenteService.prazoExpirado(acidente) ? 'Prazo expirado' : 'No prazo'
+                        }
+                        variant={acidenteService.prazoExpirado(acidente) ? 'danger' : 'success'}
+                      />
+                    </div>
                   </td>
                   <td>
                     <CelulaCatDoAcidente

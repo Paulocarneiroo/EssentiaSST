@@ -69,6 +69,7 @@ const TITULOS_ROTA: { caminho: string; titulo: string }[] = [
   { caminho: '/riscos', titulo: 'Riscos (PGR)' },
   { caminho: '/acidentes', titulo: 'Acidentes (CAT)' },
   { caminho: '/esocial', titulo: 'eSocial' },
+  { caminho: '/pgr/inventario', titulo: 'Inventário PGR' },
   { caminho: '/pgr', titulo: 'Relatório PGR' },
   { caminho: '/empresa', titulo: 'Dados da empresa' },
   { caminho: '/usuarios', titulo: 'Usuários' },

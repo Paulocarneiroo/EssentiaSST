@@ -10,6 +10,7 @@ import {
   LABEL_AMBIENTE,
   LABEL_SITUACAO_APTIDAO,
   LABEL_STATUS_EVENTO,
+  LABEL_TIPO_EVENTO,
   SIGLA_TIPO_EVENTO,
   VARIANT_AMBIENTE,
   VARIANT_SITUACAO_APTIDAO,
@@ -19,18 +20,27 @@ import { riscoService } from '../../services/riscoService';
 import { getUsuario } from '../../state/session';
 import type { AvaliacaoAptidao } from '../../types/aptidao';
 import type { Colaborador } from '../../types/colaborador';
+import type { EventoESocial } from '../../types/evento';
 import { calcularNivelRisco, classificarRisco } from '../../types/risco';
 import {
   Badge,
   CardTabela,
-  EmptyState,
   Loading,
   PageError,
   PageHeader,
+  Paginacao,
   StatCard,
   Table,
   useDocumentTitle,
 } from '../components';
+
+const EVENTOS_POR_PAGINA = 2;
+
+const descricaoEvento = (evento: EventoESocial): string =>
+  LABEL_TIPO_EVENTO[evento.tipoEvento].replace(`${SIGLA_TIPO_EVENTO[evento.tipoEvento]} — `, '');
+
+const retornoEvento = (evento: EventoESocial): string =>
+  evento.protocolo ?? evento.mensagemErro ?? '—';
 
 const SITUACOES_PENDENTES = ['VENCIDO', 'SEM_ASO', 'INAPTO'] as const;
 
@@ -48,6 +58,7 @@ export const DashboardPage = () => {
   useDocumentTitle('Início');
   const [dados, setDados] = useState<DashboardDados | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [paginaEventos, setPaginaEventos] = useState(1);
 
   useEffect(() => {
     let ativo = true;
@@ -104,6 +115,13 @@ export const DashboardPage = () => {
   const ambiente = eventos[0]?.ambiente;
   const nomeUsuario = formatNomeExibicao(getUsuario()?.nome);
 
+  const totalPaginasEventos = Math.max(1, Math.ceil(eventos.length / EVENTOS_POR_PAGINA));
+  const paginaEventosAtual = Math.min(paginaEventos, totalPaginasEventos);
+  const inicioEventos = (paginaEventosAtual - 1) * EVENTOS_POR_PAGINA;
+  const eventosPagina = eventos.slice(inicioEventos, inicioEventos + EVENTOS_POR_PAGINA);
+  const inicioExibicaoEventos = eventos.length === 0 ? 0 : inicioEventos + 1;
+  const fimExibicaoEventos = Math.min(inicioEventos + EVENTOS_POR_PAGINA, eventos.length);
+
   return (
     <>
       <PageHeader
@@ -111,9 +129,11 @@ export const DashboardPage = () => {
         subtitulo={`${empresa.nomeFantasia} · CNPJ ${formatCnpj(empresa.cnpj)} · Grau de risco ${empresa.grauRisco}`}
         acoes={
           ambiente ? (
-            <span className="ambiente-tag">
-              Ambiente eSocial: <Badge label={LABEL_AMBIENTE[ambiente]} variant={VARIANT_AMBIENTE[ambiente]} />
-            </span>
+            <Badge
+              estilo="design"
+              label={LABEL_AMBIENTE[ambiente]}
+              variant={VARIANT_AMBIENTE[ambiente]}
+            />
           ) : null
         }
       />
@@ -207,29 +227,52 @@ export const DashboardPage = () => {
               </Link>
             }
           >
-            {eventos.slice(0, 5).length ? (
-              <Table
-                colunas={['Evento', 'Status', 'Retorno', 'Criado']}
-                linhas={eventos.slice(0, 5).map((evento) => (
-                  <tr key={evento.id}>
-                    <td>
-                      <span className="mono">{SIGLA_TIPO_EVENTO[evento.tipoEvento]}</span>
-                    </td>
-                    <td>
+            <Table
+              estilo="design"
+              colunas={['Evento', 'Status', 'Criado']}
+              linhas={eventosPagina.map((evento) => (
+                <tr key={evento.id}>
+                  <td>
+                    <div className="lista-tabela-principal">
+                      <Link className="lista-tabela-titulo" to="/esocial">
+                        {SIGLA_TIPO_EVENTO[evento.tipoEvento]}
+                      </Link>
+                      <span className="lista-tabela-subtitulo">{descricaoEvento(evento)}</span>
+                    </div>
+                  </td>
+                  <td>
+                    <div className="lista-tabela-principal">
                       <Badge
+                        estilo="design"
                         label={LABEL_STATUS_EVENTO[evento.status]}
                         variant={VARIANT_STATUS_EVENTO[evento.status]}
                       />
-                    </td>
-                    <td className="text-muted small">{evento.protocolo ?? evento.mensagemErro ?? '—'}</td>
-                    <td className="text-nowrap text-muted small">{formatDate(evento.createdAt)}</td>
-                  </tr>
-                ))}
-                vazio=""
-              />
-            ) : (
-              <EmptyState mensagem="Nenhum evento gerado até agora." />
-            )}
+                      <span
+                        className={`lista-tabela-subtitulo${
+                          evento.mensagemErro && !evento.protocolo ? ' text-danger' : ''
+                        }`}
+                      >
+                        {retornoEvento(evento)}
+                      </span>
+                    </div>
+                  </td>
+                  <td>
+                    <span className="lista-tabela-texto">{formatDate(evento.createdAt)}</span>
+                  </td>
+                </tr>
+              ))}
+              vazio="Nenhum evento gerado até agora."
+              rodape={
+                <Paginacao
+                  pagina={paginaEventosAtual}
+                  totalPaginas={totalPaginasEventos}
+                  totalItens={eventos.length}
+                  inicio={inicioExibicaoEventos}
+                  fim={fimExibicaoEventos}
+                  onChange={setPaginaEventos}
+                />
+              }
+            />
           </CardTabela>
         </div>
 

@@ -5,13 +5,13 @@ import { LABEL_GRAU_RISCO } from '../../services/labels';
 import { isAdmin } from '../../state/session';
 import type { Empresa } from '../../types/empresa';
 import {
-  AlertBox,
   Badge,
   Card,
   DefinitionList,
   Loading,
   PageError,
   PageHeader,
+  StatCard,
   useDocumentTitle,
 } from '../components';
 import { readNumber, readString, SelectField, TextField } from '../formFields';
@@ -103,18 +103,22 @@ export const EmpresaPage = () => {
   }, [recarregar]);
 
   if (erro) return <PageError titulo="Empresa" mensagem={erro} />;
-  if (!empresa) return <Loading variant="card" />;
+  if (!empresa) return <Loading variant="detalhe" />;
+
+  const labelGrau = LABEL_GRAU_RISCO[empresa.grauRisco] ?? `Grau ${empresa.grauRisco}`;
+  const periodicidadeMeses = empresa.grauRisco >= 3 ? 12 : 24;
+  const riscoElevado = empresa.grauRisco >= 3;
 
   return (
     <>
       <PageHeader
         titulo="Dados da empresa"
-        subtitulo="Cadastro fiscal e de risco que contextualiza toda a operação de SST da conta."
+        subtitulo={`${empresa.nomeFantasia} · CNPJ ${formatCnpj(empresa.cnpj)}`}
         acoes={
           isAdmin() ? (
             <button
               type="button"
-              className="btn btn-primary"
+              className="form-dialog-btn form-dialog-btn-primary"
               onClick={() =>
                 openFormModal({
                   titulo: 'Editar dados da empresa',
@@ -140,10 +144,25 @@ export const EmpresaPage = () => {
         }
       />
 
+      <div className="stat-grid mb-4">
+        <StatCard
+          label="Grau de risco (NR-04)"
+          valor={empresa.grauRisco}
+          detalhe={labelGrau}
+          variant={riscoElevado ? 'warning' : undefined}
+        />
+        <StatCard
+          label="Exame periódico"
+          valor={`${periodicidadeMeses} meses`}
+          detalhe="Periodicidade da NR-07"
+        />
+        <StatCard label="Cadastrada em" valor={formatDate(empresa.createdAt)} />
+      </div>
+
       <div className="row g-4">
         <div className="col-lg-7">
           <Card>
-            <h2 className="h6 mb-3">Identificação</h2>
+            <h2 className="card-section-title mb-3">Identificação</h2>
             <DefinitionList
               itens={[
                 { termo: 'Razão social', valor: empresa.razaoSocial },
@@ -154,12 +173,13 @@ export const EmpresaPage = () => {
                   termo: 'Grau de risco (NR-04)',
                   valor: (
                     <Badge
-                      label={LABEL_GRAU_RISCO[empresa.grauRisco] ?? String(empresa.grauRisco)}
-                      variant={empresa.grauRisco >= 3 ? 'warning' : 'secondary'}
+                      estilo="design"
+                      label={labelGrau}
+                      variant={riscoElevado ? 'warning' : 'secondary'}
                     />
                   ),
                 },
-                { termo: 'Cadastrada em', valor: formatDate(empresa.createdAt) },
+                { termo: 'Atualizada em', valor: formatDate(empresa.updatedAt) },
               ]}
             />
           </Card>
@@ -167,16 +187,23 @@ export const EmpresaPage = () => {
 
         <div className="col-lg-5">
           <Card>
-            <h2 className="h6 mb-3">O que o grau de risco define</h2>
-            <p className="text-muted small mb-3">
+            <div className="d-flex justify-content-between align-items-start gap-2 mb-3">
+              <h2 className="card-section-title mb-0">O que o grau de risco define</h2>
+              <Badge
+                estilo="design"
+                label={labelGrau}
+                variant={riscoElevado ? 'warning' : 'secondary'}
+              />
+            </div>
+            <p className="detalhe-motivo">
               O grau de risco da NR-04 determina a periodicidade do exame periódico na avaliação de
-              aptidão: 24 meses nos graus 1 e 2, e 12 meses nos graus 3 e 4 — reduzida a 12 meses também
-              para menores de 18, maiores de 45 anos e trabalhadores com restrição.
+              aptidão: 24 meses nos graus 1 e 2, e 12 meses nos graus 3 e 4 — reduzida a 12 meses
+              também para menores de 18, maiores de 45 anos e trabalhadores com restrição.
             </p>
-            <AlertBox
-              mensagem="Os dados desta conta são visíveis apenas a usuários desta empresa. Recursos de outros clientes da plataforma não são acessíveis nem retornados nas listagens."
-              variant="info"
-            />
+            <p className="detalhe-motivo mb-0">
+              Os dados desta conta são visíveis apenas a usuários desta empresa. Recursos de outros
+              clientes da plataforma não são acessíveis nem retornados nas listagens.
+            </p>
           </Card>
         </div>
       </div>

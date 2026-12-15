@@ -1,16 +1,30 @@
 import {
+  cloneElement,
+  isValidElement,
   useEffect,
   useRef,
   useState,
   type FormEvent,
+  type ReactElement,
   type ReactNode,
 } from 'react';
 import { Modal as BsModal } from 'bootstrap';
 import iconClose from '../assets/icons/modal-close.svg';
+import { aplicarErroNoCampo, resolverCampoDoErro } from './formFieldErrors';
+
+export { FormFieldError } from './formFieldErrors';
 
 type Tamanho = 'sm' | 'md' | 'lg' | 'xl';
 
 const classeTamanho = (tamanho: Tamanho): string => (tamanho === 'md' ? '' : `modal-${tamanho}`);
+
+/** Props injetadas no conteúdo quando `semRodape` está ativo (ex.: wizard). */
+export interface FormModalCamposProps {
+  erroModal?: string | null;
+  busy?: boolean;
+  confirmLabel?: string;
+  cancelLabel?: string;
+}
 
 export interface FormModalOptions {
   titulo: string;
@@ -21,6 +35,11 @@ export interface FormModalOptions {
   tamanho?: Tamanho;
   /** Layout alinhado ao design system (ex.: cadastro de colaborador). */
   estilo?: 'padrao' | 'design';
+  /**
+   * Omite o rodapé padrão; `campos` deve renderizar body + footer
+   * (recebe erroModal/busy/confirmLabel/cancelLabel via cloneElement).
+   */
+  semRodape?: boolean;
   /** Lança para manter o modal aberto exibindo a mensagem do erro. */
   onConfirm: (form: HTMLFormElement) => Promise<void>;
 }
@@ -116,8 +135,19 @@ const FormModalView = ({
     cancelLabel = 'Cancelar',
     tamanho = 'lg',
     estilo = 'padrao',
+    semRodape = false,
     onConfirm,
   } = opcoes;
+
+  const camposComContexto =
+    semRodape && isValidElement(campos)
+      ? cloneElement(campos as ReactElement<FormModalCamposProps>, {
+          erroModal: erro,
+          busy,
+          confirmLabel,
+          cancelLabel,
+        })
+      : campos;
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
@@ -142,7 +172,15 @@ const FormModalView = ({
       await onConfirm(form);
       hide();
     } catch (error) {
-      setErro(error instanceof Error ? error.message : 'Não foi possível concluir a operação.');
+      const mensagem =
+        error instanceof Error ? error.message : 'Não foi possível concluir a operação.';
+      const campo = resolverCampoDoErro(error);
+      // No design system: erro de campo → vermelho abaixo do input.
+      // Erro geral (ou modal sem handlers de campo) → alerta do topo.
+      if (estilo === 'design' && campo && aplicarErroNoCampo(form, campo, mensagem)) {
+        return;
+      }
+      setErro(mensagem);
     } finally {
       setBusy(false);
     }
@@ -168,35 +206,41 @@ const FormModalView = ({
                   <img src={iconClose} alt="" width={24} height={24} />
                 </button>
               </div>
-              <div className="form-dialog-body">
-                <div className={`alert alert-danger${erro ? '' : ' d-none'}`} role="alert">
-                  {erro}
-                </div>
-                <div className="form-dialog-fields">{campos}</div>
-              </div>
-              <div className="form-dialog-footer">
-                <button
-                  type="button"
-                  className="form-dialog-btn form-dialog-btn-text"
-                  data-bs-dismiss="modal"
-                >
-                  {cancelLabel}
-                </button>
-                <button
-                  type="submit"
-                  className="form-dialog-btn form-dialog-btn-primary"
-                  disabled={busy}
-                >
-                  {busy ? (
-                    <>
-                      <span className="spinner-border spinner-border-sm me-2" aria-hidden="true" />
-                      Salvando...
-                    </>
-                  ) : (
-                    confirmLabel
-                  )}
-                </button>
-              </div>
+              {semRodape ? (
+                camposComContexto
+              ) : (
+                <>
+                  <div className="form-dialog-body">
+                    <div className={`alert alert-danger${erro ? '' : ' d-none'}`} role="alert">
+                      {erro}
+                    </div>
+                    <div className="form-dialog-fields">{campos}</div>
+                  </div>
+                  <div className="form-dialog-footer">
+                    <button
+                      type="button"
+                      className="form-dialog-btn form-dialog-btn-text"
+                      data-bs-dismiss="modal"
+                    >
+                      {cancelLabel}
+                    </button>
+                    <button
+                      type="submit"
+                      className="form-dialog-btn form-dialog-btn-primary"
+                      disabled={busy}
+                    >
+                      {busy ? (
+                        <>
+                          <span className="spinner-border spinner-border-sm me-2" aria-hidden="true" />
+                          Salvando...
+                        </>
+                      ) : (
+                        confirmLabel
+                      )}
+                    </button>
+                  </div>
+                </>
+              )}
             </form>
           </div>
         </div>
@@ -365,11 +409,15 @@ const InfoModalView = ({
             <button type="button" className="btn-close" data-bs-dismiss="modal" aria-label="Fechar" />
           </div>
           <div className="modal-body">{corpo}</div>
-          <div className="modal-footer">
-            {acoes}
-            <button type="button" className="btn btn-outline-secondary" data-bs-dismiss="modal">
+          <div className="modal-footer gap-2">
+            <button
+              type="button"
+              className="form-dialog-btn form-dialog-btn-secondary"
+              data-bs-dismiss="modal"
+            >
               Fechar
             </button>
+            {acoes}
           </div>
         </div>
       </div>

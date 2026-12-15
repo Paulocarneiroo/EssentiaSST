@@ -8,15 +8,14 @@ import { TIPOS_RISCO, type ClassificacaoRisco } from '../../types/risco';
 import {
   Badge,
   Card,
-  CardTabela,
   Loading,
   PageError,
   PageHeader,
   StatCard,
-  Table,
   useDocumentTitle,
 } from '../components';
 import { baixarArquivo } from '../html';
+import { openInfoModal } from '../modal';
 import { showToast, toastErro } from '../toast';
 
 const CLASSIFICACOES: readonly ClassificacaoRisco[] = ['CRITICO', 'ALTO', 'MODERADO', 'BAIXO'];
@@ -45,39 +44,87 @@ export const PgrPage = () => {
   if (erro) return <PageError titulo="Relatório PGR" mensagem={erro} />;
   if (!relatorio) return <Loading variant="dashboard" />;
 
-  const { empresa, resumo, itens } = relatorio;
+  const { empresa, resumo } = relatorio;
   const nomeBase = `pgr-${empresa.cnpj}-${new Date().toISOString().slice(0, 10)}`;
   const tiposPresentes = TIPOS_RISCO.filter((tipo) => resumo.porTipo[tipo] > 0);
 
-  const baixarHtml = async (): Promise<void> => {
+  const verHtml = async (): Promise<void> => {
     try {
       const html = await relatorioApi.pgrHtml();
-      baixarArquivo(html, `${nomeBase}.html`, 'text/html');
-      showToast('Relatório HTML baixado.');
+      openInfoModal({
+        titulo: 'Relatório PGR — HTML',
+        tamanho: 'xl',
+        corpo: (
+          <iframe
+            className="relatorio-preview"
+            title="Pré-visualização do relatório PGR"
+            sandbox=""
+            srcDoc={html}
+          />
+        ),
+        acoes: (
+          <button
+            type="button"
+            className="form-dialog-btn form-dialog-btn-primary"
+            onClick={() => {
+              baixarArquivo(html, `${nomeBase}.html`, 'text/html');
+              showToast('Relatório HTML baixado.');
+            }}
+          >
+            Baixar
+          </button>
+        ),
+      });
     } catch (error) {
       toastErro(error, 'Não foi possível gerar o relatório em HTML.');
     }
   };
 
+  const verJson = (): void => {
+    const json = JSON.stringify(relatorio, null, 2);
+    openInfoModal({
+      titulo: 'Relatório PGR — JSON',
+      tamanho: 'xl',
+      corpo: (
+        <pre className="xml-viewer">
+          <code>{json}</code>
+        </pre>
+      ),
+      acoes: (
+        <button
+          type="button"
+          className="form-dialog-btn form-dialog-btn-primary"
+          onClick={() => {
+            baixarArquivo(json, `${nomeBase}.json`, 'application/json');
+            showToast('Relatório JSON baixado.');
+          }}
+        >
+          Baixar
+        </button>
+      ),
+    });
+  };
+
   return (
     <>
       <PageHeader
-        titulo="Relatório do PGR"
+        titulo="Relatório PGR"
         subtitulo={`Gerado em ${formatDateTime(relatorio.geradoEm)} · ${empresa.razaoSocial} · CNPJ ${formatCnpj(empresa.cnpj)}`}
         acoes={
           <>
-            <button type="button" className="btn btn-outline-secondary me-2" onClick={() => void baixarHtml()}>
-              Baixar HTML
+            <button
+              type="button"
+              className="form-dialog-btn form-dialog-btn-secondary"
+              onClick={() => void verHtml()}
+            >
+              HTML
             </button>
             <button
               type="button"
-              className="btn btn-outline-secondary"
-              onClick={() => {
-                baixarArquivo(JSON.stringify(relatorio, null, 2), `${nomeBase}.json`, 'application/json');
-                showToast('Relatório JSON baixado.');
-              }}
+              className="form-dialog-btn form-dialog-btn-secondary"
+              onClick={verJson}
             >
-              Baixar JSON
+              JSON
             </button>
           </>
         }
@@ -91,68 +138,54 @@ export const PgrPage = () => {
             key={classificacao}
             label={LABEL_CLASSIFICACAO[classificacao]}
             valor={resumo.porClassificacao[classificacao]}
-            variant={resumo.porClassificacao[classificacao] ? VARIANT_CLASSIFICACAO[classificacao] : undefined}
+            variant={
+              resumo.porClassificacao[classificacao]
+                ? VARIANT_CLASSIFICACAO[classificacao]
+                : undefined
+            }
           />
         ))}
       </div>
 
       {tiposPresentes.length ? (
         <Card classe="mb-4">
-          <span className="text-muted small">
-            Distribuição por natureza do agente —{' '}
-            {tiposPresentes.map((tipo, indice) => (
-              <span key={tipo}>
-                {indice > 0 ? ' · ' : null}
-                {LABEL_TIPO_RISCO[tipo]}: <strong>{resumo.porTipo[tipo]}</strong>
-              </span>
+          <h2 className="card-section-title mb-3">Distribuição por natureza do agente</h2>
+          <div className="d-flex flex-wrap gap-2">
+            {tiposPresentes.map((tipo) => (
+              <Badge
+                key={tipo}
+                estilo="design"
+                label={`${LABEL_TIPO_RISCO[tipo]}: ${resumo.porTipo[tipo]}`}
+                variant="secondary"
+              />
             ))}
-          </span>
+          </div>
         </Card>
-      ) : null}
-
-      <CardTabela
-        titulo="Inventário priorizado e medidas de controle (NR-01)"
-        acoes={
-          <Link className="btn btn-sm btn-outline-primary" to="/riscos">
+      ) : (
+        <Card classe="mb-4">
+          <p className="detalhe-motivo mb-0">
+            Nenhum risco inventariado ainda. Cadastre os riscos para montar o PGR.
+          </p>
+          <Link
+            className="form-dialog-btn form-dialog-btn-primary form-dialog-btn-sm mt-3"
+            to="/riscos"
+          >
             Gerenciar riscos
           </Link>
-        }
-      >
-        <Table
-          colunas={['Risco', 'Sev. × Prob.', 'Nível', 'Classificação', 'Medidas sugeridas']}
-          linhas={itens.map((item) => (
-            <tr key={item.id}>
-              <td>
-                <span className="fw-semibold">{item.descricao}</span>
-                <div className="text-muted small">{LABEL_TIPO_RISCO[item.tipo]}</div>
-              </td>
-              <td className="text-center">
-                {item.severidade} × {item.probabilidade}
-              </td>
-              <td className="text-center fw-semibold">{item.nivelRisco}</td>
-              <td>
-                <Badge
-                  label={LABEL_CLASSIFICACAO[item.classificacao]}
-                  variant={VARIANT_CLASSIFICACAO[item.classificacao]}
-                />
-              </td>
-              <td>
-                <ul className="medidas-list">
-                  {item.medidasControle.map((medida) => (
-                    <li key={medida}>{medida}</li>
-                  ))}
-                </ul>
-              </td>
-            </tr>
-          ))}
-          vazio="Nenhum risco inventariado. Cadastre os riscos para gerar o PGR."
-        />
-      </CardTabela>
+        </Card>
+      )}
 
-      <p className="text-muted small mt-3">
-        As medidas são uma sugestão automática na hierarquia da NR-01 e não substituem a avaliação do
-        responsável técnico.
-      </p>
+      <div className="page-tabs-atalho">
+        <p className="detalhe-motivo mb-0">
+          Consulte o inventário priorizado e as medidas de controle sugeridas pela NR-01.
+        </p>
+        <Link
+          className="form-dialog-btn form-dialog-btn-primary form-dialog-btn-sm"
+          to="/pgr/inventario"
+        >
+          Ver inventário
+        </Link>
+      </div>
     </>
   );
 };

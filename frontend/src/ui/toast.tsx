@@ -83,7 +83,7 @@ export const ToastHost = () => {
   }, []);
 
   return (
-    <div className="toast-container position-fixed bottom-0 end-0 p-3">
+    <div className="toast-container position-fixed top-0 end-0 p-3">
       {itens.map((item) => (
         <ToastView
           key={item.id}

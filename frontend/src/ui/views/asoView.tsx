@@ -12,7 +12,14 @@ import { asoService, type AsoFormData } from '../../services/asoService';
 import { colaboradorService } from '../../services/colaboradorService';
 import { mensagemDataInvalida } from '../../services/documentos';
 import { eventoService } from '../../services/eventoService';
-import { formatCrm, formatDate, hojeInput, maskCrm, toDateInput } from '../../services/format';
+import {
+  formatCrm,
+  formatDate,
+  hojeInput,
+  maskCrm,
+  mensagemCrmInvalido,
+  toDateInput,
+} from '../../services/format';
 import {
   LABEL_RESULTADO_ASO,
   LABEL_STATUS_EVENTO,
@@ -62,13 +69,6 @@ const opcoesColaborador = (colaboradores: Colaborador[]) =>
       ? colaborador.nome
       : `${colaborador.nome} (desligado)`,
   }));
-
-const mensagemCrmInvalido = (valor: string): string => {
-  const mascarado = maskCrm(valor);
-  if (!mascarado) return 'Informe o CRM no formato CRM-UF 00000.';
-  const completo = /^CRM-[A-Z]{2} \d{1,10}$/.test(mascarado);
-  return completo ? '' : 'Informe a UF e o número do CRM (ex.: CRM-PE 12345).';
-};
 
 /** Conta UF + número digitados (ignora o prefixo fixo `CRM-`). */
 const conteudoCrmAntesDoCaret = (valor: string, caret: number): number => {
@@ -139,6 +139,14 @@ const CamposAso = ({
     (event: ChangeEvent<HTMLSelectElement>): void => {
       event.currentTarget.setCustomValidity('');
       if (event.currentTarget.value) setErro('');
+      // Trocar o tipo pode validar de novo a regra data×admissão no servidor.
+      if (event.currentTarget.name === 'tipoExame') {
+        const dataExame = event.currentTarget.form?.elements.namedItem('dataExame');
+        if (dataExame instanceof HTMLInputElement) {
+          dataExame.setCustomValidity('');
+          setErroDataExame(aplicarValidacaoData(dataExame));
+        }
+      }
     };
 
   const onInputData = (event: FormEvent<HTMLInputElement>): void => {
@@ -287,7 +295,7 @@ export const abrirModalAso = ({
     titulo: aso ? 'Editar ASO' : 'Registrar ASO',
     subtitulo: aso
       ? `${LABEL_TIPO_EXAME[aso.tipoExame]} · ${formatDate(aso.dataExame)}`
-      : 'Preencha os dados do atestado de saúde ocupacional.',
+      : undefined,
     estilo: 'design',
     campos: <CamposAso colaboradores={colaboradores} aso={aso} colaboradorFixo={aso ? undefined : colaboradorId} />,
     confirmLabel: aso ? 'Salvar dados' : 'Registrar',

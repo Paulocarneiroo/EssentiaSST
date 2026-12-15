@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FocusEvent, type FormEvent, type InvalidEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   colaboradorService,
   type ColaboradorFormData,
@@ -10,6 +10,7 @@ import { LABEL_SITUACAO_APTIDAO, VARIANT_SITUACAO_APTIDAO } from '../../services
 import { isAdmin } from '../../state/session';
 import type { AvaliacaoAptidao } from '../../types/aptidao';
 import type { Colaborador } from '../../types/colaborador';
+import iconEye from '../../assets/icons/auth-eye.svg';
 import iconCheck from '../../assets/icons/menu-check.svg';
 import iconPencil from '../../assets/icons/menu-pencil.svg';
 import iconSearch from '../../assets/icons/search-magnifier.svg';
@@ -26,6 +27,9 @@ import {
   Table,
   useDocumentTitle,
 } from '../components';
+import { readString, TextField } from '../formFields';
+import { openConfirm, openFormModal } from '../modal';
+import { showToast } from '../toast';
 
 const OPCOES_FILTRO = [
   { valor: 'todos', label: 'Todos' },
@@ -34,9 +38,6 @@ const OPCOES_FILTRO = [
 ] as const;
 
 const ITENS_POR_PAGINA = 5;
-import { readString, TextField } from '../formFields';
-import { openConfirm, openFormModal } from '../modal';
-import { showToast } from '../toast';
 
 const posicaoAposDigitos = (valor: string, quantidade: number): number => {
   if (quantidade <= 0) return 0;
@@ -187,7 +188,7 @@ export const abrirModalColaborador = (
     titulo: colaborador ? 'Editar colaborador' : 'Novo colaborador',
     subtitulo: colaborador
       ? `${colaborador.cargo} · ${formatCpf(colaborador.cpf)}`
-      : 'Preencha os dados do trabalhador para cadastrá-lo na empresa.',
+      : undefined,
     estilo: 'design',
     campos: <CamposColaborador colaborador={colaborador} />,
     confirmLabel: colaborador ? 'Salvar dados' : 'Cadastrar',
@@ -242,6 +243,7 @@ type Filtro = 'ativos' | 'desligados' | 'todos';
 
 export const ColaboradorPage = () => {
   useDocumentTitle('Colaboradores');
+  const navigate = useNavigate();
   const [colaboradores, setColaboradores] = useState<Colaborador[]>([]);
   const [aptidoes, setAptidoes] = useState<Map<string, AvaliacaoAptidao>>(new Map());
   const [filtro, setFiltro] = useState<Filtro>('todos');
@@ -440,6 +442,11 @@ export const ColaboradorPage = () => {
                 <MenuAcoes
                   rotulo={`Ações de ${colaborador.nome}`}
                   itens={[
+                    {
+                      label: 'Ver colaborador',
+                      icone: iconEye,
+                      onClick: () => void navigate(`/colaboradores/${colaborador.id}`),
+                    },
                     {
                       label: 'Editar',
                       icone: iconPencil,

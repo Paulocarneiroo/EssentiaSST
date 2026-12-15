@@ -55,6 +55,10 @@ export interface CampoTextarea extends CampoBase {
   value?: string | null;
   rows?: number;
   maxlength?: number;
+  placeholder?: string;
+  onInput?: (event: FormEvent<HTMLTextAreaElement>) => void;
+  onBlur?: (event: FocusEvent<HTMLTextAreaElement>) => void;
+  onInvalid?: (event: InvalidEvent<HTMLTextAreaElement>) => void;
 }
 
 export interface CampoCheck {
@@ -63,6 +67,7 @@ export interface CampoCheck {
   checked?: boolean;
   col?: number;
   help?: string;
+  onChange?: (event: ChangeEvent<HTMLInputElement>) => void;
 }
 
 const HelpText = ({ name, help }: { name: string; help?: string }) =>
@@ -220,40 +225,66 @@ export const TextareaField = ({
   rows = 3,
   required = false,
   maxlength,
+  placeholder,
   help,
-}: CampoTextarea) => (
-  <Wrapper col={col}>
-    <Rotulo name={name} label={label} required={required} />
-    <textarea
-      className="form-control"
-      id={name}
-      name={name}
-      rows={rows}
-      defaultValue={value ?? ''}
-      maxLength={maxlength}
-      required={required}
-      aria-describedby={help ? `${name}-help` : undefined}
-    />
-    <HelpText name={name} help={help} />
-  </Wrapper>
-);
+  error,
+  disabled = false,
+  onInput,
+  onBlur,
+  onInvalid,
+}: CampoTextarea) => {
+  const describedBy = [error ? `${name}-error` : null, help ? `${name}-help` : null]
+    .filter(Boolean)
+    .join(' ');
 
-export const CheckField = ({ name, label, checked = false, col = 6, help }: CampoCheck) => (
+  return (
+    <Wrapper col={col}>
+      <Rotulo name={name} label={label} required={required} />
+      <textarea
+        className={`form-control${error ? ' is-invalid' : ''}`}
+        id={name}
+        name={name}
+        rows={rows}
+        defaultValue={value ?? ''}
+        maxLength={maxlength}
+        placeholder={placeholder}
+        required={required}
+        disabled={disabled}
+        onInput={onInput}
+        onBlur={onBlur}
+        onInvalid={onInvalid}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy || undefined}
+      />
+      <ErrorText name={name} error={error} />
+      {!error ? <HelpText name={name} help={help} /> : null}
+    </Wrapper>
+  );
+};
+
+export const CheckField = ({
+  name,
+  label,
+  checked = false,
+  col = 6,
+  help,
+  onChange,
+}: CampoCheck) => (
   <Wrapper col={col}>
-    <div className="form-check mt-md-4">
+    <label className="form-check-pill" htmlFor={name}>
       <input
-        className="form-check-input"
+        className="form-check-pill-input"
         type="checkbox"
         value="true"
         id={name}
         name={name}
         defaultChecked={checked}
+        onChange={onChange}
       />
-      <label className="form-check-label" htmlFor={name}>
-        {label}
-      </label>
-      <HelpText name={name} help={help} />
-    </div>
+      <span className="form-check-pill-box" aria-hidden="true" />
+      <span className="form-check-pill-label">{label}</span>
+    </label>
+    <HelpText name={name} help={help} />
   </Wrapper>
 );
 

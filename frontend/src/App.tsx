@@ -20,6 +20,7 @@ import { DashboardPage } from './ui/views/dashboardView';
 import { EmpresaPage } from './ui/views/empresaView';
 import { ESocialPage } from './ui/views/esocialView';
 import { LoginPage } from './ui/views/loginView';
+import { PgrInventarioPage } from './ui/views/pgrInventarioView';
 import { PgrPage } from './ui/views/pgrView';
 import { RiscoPage } from './ui/views/riscoView';
 import { UsuarioPage } from './ui/views/usuarioView';
@@ -126,6 +127,7 @@ export const App = () => (
           <Route path="/acidentes" element={<AcidentePage />} />
           <Route path="/esocial" element={<ESocialPage />} />
           <Route path="/pgr" element={<PgrPage />} />
+          <Route path="/pgr/inventario" element={<PgrInventarioPage />} />
           <Route path="/empresa" element={<EmpresaPage />} />
           <Route
             path="/usuarios"

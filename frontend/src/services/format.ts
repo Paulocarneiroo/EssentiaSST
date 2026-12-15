@@ -41,9 +41,62 @@ export const maskCnae = (value: string): string => {
   return `${digits.slice(0, 4)}-${digits.slice(4, 5)}/${digits.slice(5)}`;
 };
 
+/** Siglas oficiais das Unidades Federativas do Brasil. */
+export const UFS_BRASIL = [
+  'AC',
+  'AL',
+  'AP',
+  'AM',
+  'BA',
+  'CE',
+  'DF',
+  'ES',
+  'GO',
+  'MA',
+  'MT',
+  'MS',
+  'MG',
+  'PA',
+  'PB',
+  'PR',
+  'PE',
+  'PI',
+  'RJ',
+  'RN',
+  'RS',
+  'RO',
+  'RR',
+  'SC',
+  'SP',
+  'SE',
+  'TO',
+] as const;
+
+export type UfBrasil = (typeof UFS_BRASIL)[number];
+
+export const isUfValida = (uf: string): uf is UfBrasil =>
+  (UFS_BRASIL as readonly string[]).includes(uf.toUpperCase());
+
+/** Monta a UF digitada aceitando só prefixos/siglas válidas. */
+const filtrarUfCrm = (letras: string): string => {
+  let uf = '';
+  for (const letra of letras.toUpperCase().replace(/[^A-Z]/g, '')) {
+    const candidato = `${uf}${letra}`;
+    if (candidato.length > 2) break;
+    const valido =
+      candidato.length === 1
+        ? UFS_BRASIL.some((sigla) => sigla.startsWith(candidato))
+        : isUfValida(candidato);
+    if (!valido) continue;
+    uf = candidato;
+    if (uf.length === 2) break;
+  }
+  return uf;
+};
+
 /**
  * Máscara progressiva `CRM-UF 00000` (ex.: CRM-PE 12345).
- * Aceita UF (2 letras) e até 10 dígitos do registro, em qualquer ordem.
+ * A UF só aceita siglas brasileiras válidas; o número tem até 10 dígitos.
  */
 export const maskCrm = (value: string): string => {
   const limpo = value
@@ -51,7 +104,7 @@ export const maskCrm = (value: string): string => {
     .replace(/^CRM[-\s]*/i, '')
     .replace(/[^A-Z0-9]/g, '');
 
-  const uf = limpo.replace(/[^A-Z]/g, '').slice(0, 2);
+  const uf = filtrarUfCrm(limpo.replace(/[^A-Z]/g, ''));
   const numero = limpo.replace(/[^0-9]/g, '').slice(0, 10);
 
   if (!uf && !numero) return '';
@@ -59,6 +112,29 @@ export const maskCrm = (value: string): string => {
   if (uf.length < 2) return `CRM-${uf}`;
   if (!numero) return `CRM-${uf}`;
   return `CRM-${uf} ${numero}`;
+};
+
+/** Quebra `CRM-PE 12345` em CRM completo e UF; null se incompleto/inválido. */
+export const parseCrmMascarado = (
+  valor: string,
+): { crm: string; ufCrm: UfBrasil } | null => {
+  const mascarado = maskCrm(valor);
+  const match = mascarado.match(/^CRM-([A-Z]{2}) (\d{1,10})$/);
+  if (!match || !isUfValida(match[1] ?? '')) return null;
+  return { crm: mascarado, ufCrm: match[1] as UfBrasil };
+};
+
+/** Mensagem de validação do CRM mascarado (vazio = válido). */
+export const mensagemCrmInvalido = (valor: string): string => {
+  const mascarado = maskCrm(valor);
+  if (!mascarado) return 'Informe o CRM no formato CRM-UF 00000.';
+  if (!/^CRM-[A-Z]{2}/.test(mascarado) || !isUfValida(mascarado.slice(4, 6))) {
+    return 'Informe uma UF válida (ex.: PE, SP, RJ).';
+  }
+  if (!/^CRM-[A-Z]{2} \d{1,10}$/.test(mascarado)) {
+    return 'Informe a UF e o número do CRM (ex.: CRM-PE 12345).';
+  }
+  return '';
 };
 
 /** Exibe CRM no formato `CRM-UF 00000`. */

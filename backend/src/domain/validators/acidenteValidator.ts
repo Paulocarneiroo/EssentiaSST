@@ -11,7 +11,36 @@ import { ValidationError } from '../errors/AppError.js';
 
 /** Hora no formato HHMM exigido pelo leiaute (`hrAcid`, `hrsTrabAntesAcid`). */
 const HORA = /^([01]\d|2[0-3])[0-5]\d$/;
-const UF = /^[A-Z]{2}$/;
+/** Siglas oficiais das Unidades Federativas do Brasil. */
+const UFS_BRASIL = new Set([
+  'AC',
+  'AL',
+  'AP',
+  'AM',
+  'BA',
+  'CE',
+  'DF',
+  'ES',
+  'GO',
+  'MA',
+  'MT',
+  'MS',
+  'MG',
+  'PA',
+  'PB',
+  'PR',
+  'PE',
+  'PI',
+  'RJ',
+  'RN',
+  'RS',
+  'RO',
+  'RR',
+  'SC',
+  'SP',
+  'SE',
+  'TO',
+]);
 /** CID-10: letra + 2 dígitos, com subcategoria opcional (ex.: S61.0). */
 const CID = /^[A-Z]\d{2}(\.\d)?$/;
 
@@ -26,6 +55,20 @@ const parseDate = (value: string, campo: string): Date => {
 const assertHora = (value: string, campo: string): void => {
   if (!HORA.test(value)) {
     throw new ValidationError(`${campo} deve estar no formato HHMM (ex.: 1430).`);
+  }
+};
+
+/** Combina data ISO (YYYY-MM-DD) com hora HHMM em horário local. */
+const combinarDataHora = (dataIso: string, horaHHMM: string): Date => {
+  const [ano, mes, dia] = dataIso.slice(0, 10).split('-').map(Number);
+  const horas = Number(horaHHMM.slice(0, 2));
+  const minutos = Number(horaHHMM.slice(2, 4));
+  return new Date(ano!, mes! - 1, dia!, horas, minutos, 0, 0);
+};
+
+const assertNaoFuturo = (momento: Date, mensagem: string): void => {
+  if (momento.getTime() > Date.now()) {
+    throw new ValidationError(mensagem);
   }
 };
 
@@ -58,12 +101,19 @@ const assertCid = (cid: string | null | undefined): string | null => {
 };
 
 /** Óbito exige a data; sem óbito, a data não pode estar preenchida. */
-const assertObito = (obito: boolean, dataObito: string | null | undefined): string | null => {
+const assertObito = (
+  obito: boolean,
+  dataObito: string | null | undefined,
+  dataAcidente?: Date,
+): string | null => {
   if (obito) {
     if (!dataObito) {
       throw new ValidationError('Acidente com óbito exige a data do óbito.');
     }
-    parseDate(dataObito, 'dataObito');
+    const data = parseDate(dataObito, 'dataObito');
+    if (dataAcidente && data < dataAcidente) {
+      throw new ValidationError('A data do óbito não pode ser anterior à data do acidente.');
+    }
     return dataObito;
   }
   if (dataObito) {
@@ -78,14 +128,19 @@ export const validateCreateAcidente = (data: CreateAcidenteData): CreateAcidente
   }
 
   const dataAcidente = parseDate(data.dataAcidente, 'dataAcidente');
-  const dataAtendimento = parseDate(data.dataAtendimento, 'dataAtendimento');
-  if (dataAtendimento < dataAcidente) {
-    throw new ValidationError('O atendimento não pode ser anterior ao acidente.');
-  }
+  parseDate(data.dataAtendimento, 'dataAtendimento');
 
   assertHora(data.horaAcidente, 'horaAcidente');
   assertHora(data.horasTrabalhadasAntes, 'horasTrabalhadasAntes');
   assertHora(data.horaAtendimento, 'horaAtendimento');
+
+  const momentoAcidente = combinarDataHora(data.dataAcidente, data.horaAcidente);
+  const momentoAtendimento = combinarDataHora(data.dataAtendimento, data.horaAtendimento);
+  assertNaoFuturo(momentoAcidente, 'O acidente não pode ser em horário futuro.');
+  assertNaoFuturo(momentoAtendimento, 'O atendimento não pode ser em horário futuro.');
+  if (momentoAtendimento < momentoAcidente) {
+    throw new ValidationError('O atendimento não pode ser anterior ao acidente.');
+  }
 
   assertEmUm(data.tipoAcidente, TIPOS_ACIDENTE, 'tipoAcidente');
   assertEmUm(data.parteAtingida, PARTES_ATINGIDAS, 'parteAtingida');
@@ -102,8 +157,8 @@ export const validateCreateAcidente = (data: CreateAcidenteData): CreateAcidente
   }
 
   const ufCrm = (data.ufCrm ?? '').trim().toUpperCase();
-  if (!UF.test(ufCrm)) {
-    throw new ValidationError('ufCrm deve ser a sigla de duas letras do estado (ex.: PE).');
+  if (!UFS_BRASIL.has(ufCrm)) {
+    throw new ValidationError('ufCrm deve ser uma UF brasileira válida (ex.: PE, SP, RJ).');
   }
 
   return {
@@ -116,7 +171,7 @@ export const validateCreateAcidente = (data: CreateAcidenteData): CreateAcidente
     ufCrm,
     cid: assertCid(data.cid),
     obito,
-    dataObito: assertObito(obito, data.dataObito),
+    dataObito: assertObito(obito, data.dataObito, dataAcidente),
     // Óbito comunicado como tal, salvo indicação explícita de reabertura.
     tipoCat: data.tipoCat ?? (obito ? 'COMUNICACAO_OBITO' : 'INICIAL'),
     comunicadoPolicia: data.comunicadoPolicia ?? false,
@@ -143,6 +198,22 @@ export const validateUpdateAcidente = (data: UpdateAcidenteData): UpdateAcidente
   }
   if (data.horaAtendimento !== undefined) {
     assertHora(data.horaAtendimento, 'horaAtendimento');
+  }
+  if (data.dataAcidente !== undefined && data.horaAcidente !== undefined) {
+    assertNaoFuturo(
+      combinarDataHora(data.dataAcidente, data.horaAcidente),
+      'O acidente não pode ser em horário futuro.',
+    );
+  }
+  if (data.dataAtendimento !== undefined && data.horaAtendimento !== undefined) {
+    const momentoAtendimento = combinarDataHora(data.dataAtendimento, data.horaAtendimento);
+    assertNaoFuturo(momentoAtendimento, 'O atendimento não pode ser em horário futuro.');
+    if (data.dataAcidente !== undefined && data.horaAcidente !== undefined) {
+      const momentoAcidente = combinarDataHora(data.dataAcidente, data.horaAcidente);
+      if (momentoAtendimento < momentoAcidente) {
+        throw new ValidationError('O atendimento não pode ser anterior ao acidente.');
+      }
+    }
   }
   if (data.tipoAcidente !== undefined) {
     assertEmUm(data.tipoAcidente, TIPOS_ACIDENTE, 'tipoAcidente');
@@ -173,8 +244,8 @@ export const validateUpdateAcidente = (data: UpdateAcidenteData): UpdateAcidente
   }
   if (data.ufCrm !== undefined) {
     const ufCrm = data.ufCrm.trim().toUpperCase();
-    if (!UF.test(ufCrm)) {
-      throw new ValidationError('ufCrm deve ser a sigla de duas letras do estado (ex.: PE).');
+    if (!UFS_BRASIL.has(ufCrm)) {
+      throw new ValidationError('ufCrm deve ser uma UF brasileira válida (ex.: PE, SP, RJ).');
     }
     result.ufCrm = ufCrm;
   }
@@ -186,10 +257,16 @@ export const validateUpdateAcidente = (data: UpdateAcidenteData): UpdateAcidente
       throw new ValidationError('duracaoTratamentoDias deve ser um inteiro não negativo.');
     }
   }
+  const dataAcidenteUpdate =
+    data.dataAcidente !== undefined ? parseDate(data.dataAcidente, 'dataAcidente') : undefined;
+
   if (data.obito !== undefined) {
-    result.dataObito = assertObito(data.obito, data.dataObito);
+    result.dataObito = assertObito(data.obito, data.dataObito, dataAcidenteUpdate);
   } else if (data.dataObito !== undefined && data.dataObito !== null) {
-    parseDate(data.dataObito, 'dataObito');
+    const dataObito = parseDate(data.dataObito, 'dataObito');
+    if (dataAcidenteUpdate && dataObito < dataAcidenteUpdate) {
+      throw new ValidationError('A data do óbito não pode ser anterior à data do acidente.');
+    }
   }
 
   return result;
