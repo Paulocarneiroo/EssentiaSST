@@ -120,6 +120,62 @@ describe('AuthService — H2.1 (registro de usuário)', () => {
 
     expect(usuario.empresaId).toBe(TENANT_A);
   });
+
+  it('lista apenas os usuários do tenant, sem hash de senha', async () => {
+    const { servico } = montarCenario();
+    await servico.bootstrap(REGISTRO);
+    await servico.register({ ...REGISTRO, email: 'jose@exemplo.com', nome: 'José' }, TENANT_A);
+    await servico.bootstrap({
+      ...REGISTRO,
+      empresaId: TENANT_B,
+      email: 'outro-tenant@exemplo.com',
+      nome: 'Outro',
+    });
+
+    const lista = await servico.list(TENANT_A);
+
+    expect(lista).toHaveLength(2);
+    expect(lista.every((u) => u.empresaId === TENANT_A)).toBe(true);
+    expect(lista.every((u) => !('senhaHash' in u))).toBe(true);
+    expect(lista.map((u) => u.nome)).toEqual(['José', 'Maria Silva']);
+  });
+
+  it('atualiza nome, e-mail e papel do usuário do tenant', async () => {
+    const { servico } = montarCenario();
+    await servico.bootstrap(REGISTRO);
+    const { usuario } = await servico.register(
+      { ...REGISTRO, email: 'jose@exemplo.com', nome: 'José' },
+      TENANT_A,
+    );
+
+    const atualizado = await servico.update(
+      usuario.id,
+      { nome: 'José Santos', email: 'jose.santos@exemplo.com', papel: 'ADMIN' },
+      TENANT_A,
+    );
+
+    expect(atualizado.nome).toBe('José Santos');
+    expect(atualizado.email).toBe('jose.santos@exemplo.com');
+    expect(atualizado.papel).toBe('ADMIN');
+  });
+
+  it('não remove o próprio acesso nem o último administrador', async () => {
+    const { servico } = montarCenario();
+    const { usuario: admin } = await servico.bootstrap(REGISTRO);
+    const { usuario: operador } = await servico.register(
+      { ...REGISTRO, email: 'jose@exemplo.com', nome: 'José' },
+      TENANT_A,
+    );
+
+    const autoRemocao = await capturar(servico.remove(admin.id, TENANT_A, admin.id));
+    expect(autoRemocao.status).toBe(403);
+
+    const ultimoAdmin = await capturar(servico.remove(admin.id, TENANT_A, operador.id));
+    expect(ultimoAdmin.status).toBe(409);
+
+    await servico.remove(operador.id, TENANT_A, admin.id);
+    expect(await servico.list(TENANT_A)).toHaveLength(1);
+  });
 });
 
 describe('AuthService — H2.2 (login e sessão)', () => {

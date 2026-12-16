@@ -31,6 +31,22 @@ export interface CreateUsuarioData {
   papel: Papel;
 }
 
+/** Atualização parcial de usuário (senha opcional — se omitida, a atual permanece). */
+export interface UpdateUsuarioData {
+  nome?: string;
+  email?: string;
+  senha?: string;
+  papel?: Papel;
+}
+
+/** Campos prontos para o repositório após hash (quando a senha foi alterada). */
+export interface PersistUpdateUsuarioData {
+  nome?: string;
+  email?: string;
+  senhaHash?: string;
+  papel?: Papel;
+}
+
 export interface LoginData {
   email: string;
   senha: string;

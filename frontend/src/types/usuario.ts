@@ -26,6 +26,13 @@ export interface RegisterData {
   papel?: Papel;
 }
 
+export interface UpdateUsuarioData {
+  nome?: string;
+  email?: string;
+  senha?: string;
+  papel?: Papel;
+}
+
 export interface AuthResult {
   token: string;
   usuario: Usuario;

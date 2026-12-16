@@ -1,8 +1,8 @@
 import { authApi } from '../api/authApi';
 import { empresaApi } from '../api/empresaApi';
-import { clearSessao, setSessao, setUsuario } from '../state/session';
+import { clearSessao, getUsuario, setSessao, setUsuario } from '../state/session';
 import type { CreateEmpresaData } from '../types/empresa';
-import type { AuthResult, LoginData, Papel, Usuario } from '../types/usuario';
+import type { AuthResult, LoginData, Papel, UpdateUsuarioData, Usuario } from '../types/usuario';
 import { onlyDigits } from './format';
 
 export interface NovaContaData {
@@ -63,6 +63,31 @@ export const authService = {
       papel: input.papel,
     });
     return usuario;
+  },
+
+  /** Lista os usuários do tenant (ADMIN). */
+  async listarUsuarios(): Promise<Usuario[]> {
+    return authApi.listarUsuarios();
+  },
+
+  async atualizarUsuario(id: string, input: UpdateUsuarioData): Promise<Usuario> {
+    const atualizado = await authApi.atualizarUsuario(id, {
+      ...(input.nome !== undefined ? { nome: input.nome.trim() } : {}),
+      ...(input.email !== undefined ? { email: input.email.trim().toLowerCase() } : {}),
+      ...(input.senha ? { senha: input.senha } : {}),
+      ...(input.papel !== undefined ? { papel: input.papel } : {}),
+    });
+
+    const logado = getUsuario();
+    if (logado?.id === atualizado.id) {
+      setUsuario(atualizado);
+    }
+
+    return atualizado;
+  },
+
+  async removerUsuario(id: string): Promise<void> {
+    await authApi.removerUsuario(id);
   },
 
   /** Revalida o token contra a API e atualiza os dados do usuário em cache. */

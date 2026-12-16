@@ -6,7 +6,12 @@ import type {
 import type { Aso, CreateAsoData, UpdateAsoData } from '../../../domain/entities/Aso.js';
 import type { CreateEmpresaData, Empresa, UpdateEmpresaData } from '../../../domain/entities/Empresa.js';
 import type { CreateRiscoData, Risco, UpdateRiscoData } from '../../../domain/entities/Risco.js';
-import type { AuthTokenPayload, CreateUsuarioData, Usuario } from '../../../domain/entities/Usuario.js';
+import type {
+  AuthTokenPayload,
+  CreateUsuarioData,
+  PersistUpdateUsuarioData,
+  Usuario,
+} from '../../../domain/entities/Usuario.js';
 import type { IAsoRepository } from '../../ports/IAsoRepository.js';
 import type { IColaboradorRepository } from '../../ports/IColaboradorRepository.js';
 import type { IEmpresaRepository } from '../../ports/IEmpresaRepository.js';
@@ -269,6 +274,13 @@ export class UsuarioRepositoryMemoria implements IUsuarioRepository {
     return this.usuarios.find((u) => u.email === email) ?? null;
   }
 
+  async findByEmpresa(empresaId: string): Promise<Usuario[]> {
+    return this.usuarios
+      .filter((u) => u.empresaId === empresaId)
+      .slice()
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  }
+
   async countByEmpresa(empresaId: string): Promise<number> {
     return this.usuarios.filter((u) => u.empresaId === empresaId).length;
   }
@@ -283,6 +295,29 @@ export class UsuarioRepositoryMemoria implements IUsuarioRepository {
     };
     this.usuarios.push(usuario);
     return usuario;
+  }
+
+  async update(id: string, data: PersistUpdateUsuarioData): Promise<Usuario | null> {
+    const indice = this.usuarios.findIndex((u) => u.id === id);
+    if (indice < 0) return null;
+    const atual = this.usuarios[indice]!;
+    const atualizado: Usuario = {
+      ...atual,
+      ...(data.nome !== undefined ? { nome: data.nome } : {}),
+      ...(data.email !== undefined ? { email: data.email } : {}),
+      ...(data.senhaHash !== undefined ? { senhaHash: data.senhaHash } : {}),
+      ...(data.papel !== undefined ? { papel: data.papel } : {}),
+      updatedAt: agora(),
+    };
+    this.usuarios[indice] = atualizado;
+    return atualizado;
+  }
+
+  async delete(id: string): Promise<void> {
+    const indice = this.usuarios.findIndex((u) => u.id === id);
+    if (indice >= 0) {
+      this.usuarios.splice(indice, 1);
+    }
   }
 }
 

@@ -1,5 +1,9 @@
 import type { Usuario as UsuarioModel } from '@prisma/client';
-import type { CreateUsuarioData, Usuario } from '../../domain/entities/Usuario.js';
+import type {
+  CreateUsuarioData,
+  PersistUpdateUsuarioData,
+  Usuario,
+} from '../../domain/entities/Usuario.js';
 import type { IUsuarioRepository } from '../../application/ports/IUsuarioRepository.js';
 import { prisma } from '../database/prisma.js';
 
@@ -25,6 +29,14 @@ export class UsuarioRepositoryPrisma implements IUsuarioRepository {
     return row ? toUsuario(row) : null;
   }
 
+  async findByEmpresa(empresaId: string): Promise<Usuario[]> {
+    const rows = await prisma.usuario.findMany({
+      where: { empresaId },
+      orderBy: { nome: 'asc' },
+    });
+    return rows.map(toUsuario);
+  }
+
   async countByEmpresa(empresaId: string): Promise<number> {
     return prisma.usuario.count({ where: { empresaId } });
   }
@@ -40,5 +52,26 @@ export class UsuarioRepositoryPrisma implements IUsuarioRepository {
       },
     });
     return toUsuario(row);
+  }
+
+  async update(id: string, data: PersistUpdateUsuarioData): Promise<Usuario | null> {
+    try {
+      const row = await prisma.usuario.update({
+        where: { id },
+        data: {
+          ...(data.nome !== undefined ? { nome: data.nome } : {}),
+          ...(data.email !== undefined ? { email: data.email } : {}),
+          ...(data.senhaHash !== undefined ? { senhaHash: data.senhaHash } : {}),
+          ...(data.papel !== undefined ? { papel: data.papel } : {}),
+        },
+      });
+      return toUsuario(row);
+    } catch {
+      return null;
+    }
+  }
+
+  async delete(id: string): Promise<void> {
+    await prisma.usuario.delete({ where: { id } });
   }
 }

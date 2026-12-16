@@ -1,5 +1,11 @@
 import { apiClient } from './client';
-import type { AuthResult, LoginData, RegisterData, Usuario } from '../types/usuario';
+import type {
+  AuthResult,
+  LoginData,
+  RegisterData,
+  UpdateUsuarioData,
+  Usuario,
+} from '../types/usuario';
 
 export const authApi = {
   login(data: LoginData): Promise<AuthResult> {
@@ -26,5 +32,17 @@ export const authApi = {
 
   me(): Promise<Usuario> {
     return apiClient.request<Usuario>('/auth/me');
+  },
+
+  listarUsuarios(): Promise<Usuario[]> {
+    return apiClient.request<Usuario[]>('/auth/usuarios');
+  },
+
+  atualizarUsuario(id: string, data: UpdateUsuarioData): Promise<Usuario> {
+    return apiClient.request<Usuario>(`/auth/usuarios/${id}`, { method: 'PUT', body: data });
+  },
+
+  removerUsuario(id: string): Promise<void> {
+    return apiClient.request<void>(`/auth/usuarios/${id}`, { method: 'DELETE' });
   },
 };

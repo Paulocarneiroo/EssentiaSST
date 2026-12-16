@@ -122,6 +122,8 @@ export const EmpresaPage = () => {
               onClick={() =>
                 openFormModal({
                   titulo: 'Editar dados da empresa',
+                  subtitulo: `${empresa.nomeFantasia} · CNPJ ${formatCnpj(empresa.cnpj)}`,
+                  estilo: 'design',
                   campos: <CamposEmpresa empresa={empresa} />,
                   confirmLabel: 'Salvar alterações',
                   onConfirm: async (form) => {

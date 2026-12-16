@@ -651,6 +651,110 @@ export const openApiSpec: OpenAPIV3.Document = {
         },
       },
     },
+    '/auth/usuarios': {
+      get: {
+        tags: ['Auth'],
+        summary: 'Listar usuários da empresa (ADMIN)',
+        description:
+          'Retorna os usuários do tenant autenticado, sem hash de senha. Exige papel ADMIN.',
+        security: bearerAuth,
+        responses: {
+          '200': {
+            description: 'Lista de usuários.',
+            content: {
+              'application/json': {
+                schema: { type: 'array', items: usuarioSchema },
+              },
+            },
+          },
+          '401': unauthorizedResponse,
+          '403': {
+            description: 'Apenas administradores podem listar usuários.',
+            content: { 'application/json': { schema: errorSchema } },
+          },
+        },
+      },
+    },
+    '/auth/usuarios/{id}': {
+      put: {
+        tags: ['Auth'],
+        summary: 'Atualizar usuário (ADMIN)',
+        description:
+          'Atualiza nome, e-mail, papel e/ou senha de um usuário do tenant. ' +
+          'A senha é opcional; se omitida, a atual permanece. Exige papel ADMIN.',
+        security: bearerAuth,
+        parameters: [uuidParam],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  nome: { type: 'string', example: 'Paulo Carneiro' },
+                  email: { type: 'string', format: 'email', example: 'operador@exemplo.com' },
+                  senha: {
+                    type: 'string',
+                    format: 'password',
+                    minLength: 8,
+                    example: 'Senha@123',
+                    description: 'Opcional. Mínimo 8 caracteres, 1 maiúscula e 1 caractere especial.',
+                  },
+                  papel: { type: 'string', enum: ['ADMIN', 'OPERADOR'], example: 'OPERADOR' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': {
+            description: 'Usuário atualizado.',
+            content: { 'application/json': { schema: usuarioSchema } },
+          },
+          '400': {
+            description: 'Dados inválidos.',
+            content: { 'application/json': { schema: errorSchema } },
+          },
+          '401': unauthorizedResponse,
+          '403': {
+            description: 'Apenas administradores podem atualizar usuários.',
+            content: { 'application/json': { schema: errorSchema } },
+          },
+          '404': {
+            description: 'Usuário não encontrado.',
+            content: { 'application/json': { schema: errorSchema } },
+          },
+          '409': {
+            description: 'E-mail já cadastrado ou último administrador da empresa.',
+            content: { 'application/json': { schema: errorSchema } },
+          },
+        },
+      },
+      delete: {
+        tags: ['Auth'],
+        summary: 'Remover usuário (ADMIN)',
+        description:
+          'Remove um usuário do tenant. Não é permitido remover o próprio acesso nem o último administrador.',
+        security: bearerAuth,
+        parameters: [uuidParam],
+        responses: {
+          '204': { description: 'Usuário removido.' },
+          '401': unauthorizedResponse,
+          '403': {
+            description: 'Apenas administradores podem remover usuários, e não o próprio acesso.',
+            content: { 'application/json': { schema: errorSchema } },
+          },
+          '404': {
+            description: 'Usuário não encontrado.',
+            content: { 'application/json': { schema: errorSchema } },
+          },
+          '409': {
+            description: 'Não é possível remover o último administrador da empresa.',
+            content: { 'application/json': { schema: errorSchema } },
+          },
+        },
+      },
+    },
     '/health': {
       get: {
         tags: ['Health'],

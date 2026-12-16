@@ -2,16 +2,24 @@ import type {
   AuthResult,
   LoginData,
   Papel,
+  PersistUpdateUsuarioData,
   PublicUsuario,
   RegisterData,
+  UpdateUsuarioData,
   Usuario,
 } from '../../domain/entities/Usuario.js';
 import {
   ConflictError,
+  ForbiddenError,
   NotFoundError,
   UnauthorizedError,
+  ValidationError,
 } from '../../domain/errors/AppError.js';
-import { validateLogin, validateRegister } from '../../domain/validators/authValidator.js';
+import {
+  validateLogin,
+  validateRegister,
+  validateUpdateUsuario,
+} from '../../domain/validators/authValidator.js';
 import type { IEmpresaRepository } from '../ports/IEmpresaRepository.js';
 import type { IPasswordHasher } from '../ports/IPasswordHasher.js';
 import type { ITokenService } from '../ports/ITokenService.js';
@@ -109,6 +117,86 @@ export class AuthService {
       throw new NotFoundError('Usuário não encontrado.');
     }
     return toPublic(usuario);
+  }
+
+  /** Lista os usuários do tenant autenticado (sem hash de senha). */
+  async list(tenantId: string): Promise<PublicUsuario[]> {
+    const usuarios = await this.usuarioRepository.findByEmpresa(tenantId);
+    return usuarios.map(toPublic);
+  }
+
+  async update(
+    id: string,
+    raw: UpdateUsuarioData,
+    tenantId: string,
+  ): Promise<PublicUsuario> {
+    const data = validateUpdateUsuario(raw);
+    if (Object.keys(data).length === 0) {
+      throw new ValidationError('Informe ao menos um campo para atualização.');
+    }
+
+    const atual = await this.getUsuarioDoTenant(id, tenantId);
+
+    if (data.email && data.email !== atual.email) {
+      const existente = await this.usuarioRepository.findByEmail(data.email);
+      if (existente && existente.id !== id) {
+        throw new ConflictError(`Já existe um usuário com o e-mail ${data.email}.`);
+      }
+    }
+
+    if (data.papel === 'OPERADOR' && atual.papel === 'ADMIN') {
+      await this.garantirOutroAdmin(tenantId, id);
+    }
+
+    const persistido: PersistUpdateUsuarioData = {
+      ...(data.nome !== undefined ? { nome: data.nome } : {}),
+      ...(data.email !== undefined ? { email: data.email } : {}),
+      ...(data.papel !== undefined ? { papel: data.papel } : {}),
+    };
+
+    if (data.senha) {
+      persistido.senhaHash = await this.hasher.hash(data.senha);
+    }
+
+    const atualizado = await this.usuarioRepository.update(id, persistido);
+    if (!atualizado) {
+      throw new NotFoundError('Usuário não encontrado.');
+    }
+    return toPublic(atualizado);
+  }
+
+  async remove(id: string, tenantId: string, actorId: string): Promise<void> {
+    if (id === actorId) {
+      throw new ForbiddenError('Você não pode remover o próprio acesso.');
+    }
+
+    const atual = await this.getUsuarioDoTenant(id, tenantId);
+    if (atual.papel === 'ADMIN') {
+      await this.garantirOutroAdmin(tenantId, id);
+    }
+
+    await this.usuarioRepository.delete(id);
+  }
+
+  private async getUsuarioDoTenant(id: string, tenantId: string): Promise<Usuario> {
+    const usuario = await this.usuarioRepository.findById(id);
+    if (!usuario || usuario.empresaId !== tenantId) {
+      throw new NotFoundError('Usuário não encontrado.');
+    }
+    return usuario;
+  }
+
+  /** Impede deixar a empresa sem nenhum administrador. */
+  private async garantirOutroAdmin(tenantId: string, excluindoId: string): Promise<void> {
+    const daEmpresa = await this.usuarioRepository.findByEmpresa(tenantId);
+    const outrosAdmins = daEmpresa.filter(
+      (u) => u.papel === 'ADMIN' && u.id !== excluindoId,
+    );
+    if (outrosAdmins.length === 0) {
+      throw new ConflictError(
+        'A empresa precisa ter ao menos um administrador. Promova outro usuário antes.',
+      );
+    }
   }
 
   private buildResult(usuario: Usuario): AuthResult {

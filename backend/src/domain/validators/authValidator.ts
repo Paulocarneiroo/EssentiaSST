@@ -1,5 +1,5 @@
 import { ValidationError } from '../errors/AppError.js';
-import type { LoginData, Papel, RegisterData } from '../entities/Usuario.js';
+import type { LoginData, Papel, RegisterData, UpdateUsuarioData } from '../entities/Usuario.js';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SENHA_MIN_LENGTH = 8;
@@ -57,4 +57,37 @@ export const validateLogin = (data: LoginData): LoginData => {
     throw new ValidationError('Senha é obrigatória.');
   }
   return { email: normalizeEmail(data.email), senha: data.senha };
+};
+
+export const validateUpdateUsuario = (
+  data: UpdateUsuarioData,
+): Omit<UpdateUsuarioData, 'senha'> & { senha?: string } => {
+  const atualizado: Omit<UpdateUsuarioData, 'senha'> & { senha?: string } = {};
+
+  if (data.nome !== undefined) {
+    if (!data.nome.trim()) {
+      throw new ValidationError('Nome é obrigatório.');
+    }
+    atualizado.nome = data.nome.trim();
+  }
+
+  if (data.email !== undefined) {
+    if (!data.email.trim() || !EMAIL_REGEX.test(data.email.trim())) {
+      throw new ValidationError('E-mail inválido.');
+    }
+    atualizado.email = normalizeEmail(data.email);
+  }
+
+  if (data.senha !== undefined && data.senha !== '') {
+    atualizado.senha = validateSenha(data.senha);
+  }
+
+  if (data.papel !== undefined) {
+    if (!PAPEIS.includes(data.papel)) {
+      throw new ValidationError(`Papel inválido. Use um de: ${PAPEIS.join(', ')}.`);
+    }
+    atualizado.papel = data.papel;
+  }
+
+  return atualizado;
 };
